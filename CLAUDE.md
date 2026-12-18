@@ -124,9 +124,13 @@ If the Agent roster does not list `reviewer`, the definitions are missing — **
 
 Otherwise use judgement: `explorer` (unfamiliar territory), `planner` (cross-repo sequencing), `debugger` (unresolved after 2 attempts), `test-engineer`, `architect`, `frontend-design` skill (UI). Skipping one because the files are already loaded is fine — say so out loud when you do. A silent skip is not a judgement call, it is an omission. A subagent that produces code must run the repo's verification and report the result.
 
-**Subagents judge; Codex writes.** These six are read-only reviewers/planners (except `test-engineer`) and never replace `mcp__codex__codex`, which exists for the opposite job — delegating a large *implementation* leg while this session keeps branch, review, verification and push. Do not reach for Codex to satisfy a `reviewer` requirement: it takes a prompt, not an agent name, so it cannot be pointed at one of these definitions, and a read-only judgement does not want a `workspace-write` session. Codex MCP has its own operating rules (worktree cwd, explicit no-commit, hooks do not fire in MCP mode) — see `AGENTS.md` § _Implementation delegation_.
+**Codex is dormant** (since 2026-12-18, owner decision) — not in use now, kept ready to return. `.codex/`, `.agents/` and `AGENTS.md` stay in the tree untouched; only the `codex` server entry was removed from `.mcp.json`, because its hard-coded local binary path failed every cloud session at startup. While dormant: do not call or plan around `mcp__codex__codex` — implementation legs stay in this session. The twin rule is **suspended**: a change to `.claude/agents/*.md` no longer has to be mirrored into `.codex/agents/*.toml` in the same PR, so the Codex copies are expected to drift.
 
-**These files have a twin.** `.codex/agents/*.toml` are the same six for Codex sessions, and `AGENTS.md` § _Subagent + skill triggers_ is this section's counterpart. The two copies differ only where the harness differs (Claude's `Grep`/`Glob` and `security-review` skill vs Codex's `rg` and parent hand-off). **A change to one agent's checklist goes into both copies in the same PR** — they drifted once (ws #847) and the drift was invisible until someone tried to call an agent that was no longer there.
+**Reactivating Codex** (only on an owner request in the session), in one PR:
+
+1. Restore the MCP entry. Prefer user scope on the Mac (`claude mcp add --scope user codex -- <path-to-codex> mcp-server`) so cloud sessions do not fail on a missing local path; the old project-scope entry was `"codex": {"type": "stdio", "command": "<path-to-codex>", "args": ["mcp-server"]}` in `.mcp.json`.
+2. Reconcile the twins: diff each `.claude/agents/*.md` against its `.codex/agents/*.toml`, this file's rules against `AGENTS.md`, and the Claude wrap skill against `.agents/skills/wrap/`; bring the Codex side up to date.
+3. Replace this dormant notice with the original "Subagents judge; Codex writes" and "These files have a twin" paragraphs (`git log -S 'Subagents judge; Codex writes' -- CLAUDE.md`), and remove the banner at the top of `AGENTS.md`.
 
 ---
 

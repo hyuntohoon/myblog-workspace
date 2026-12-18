@@ -1,5 +1,7 @@
 # MyBlog + Music Review — Workspace
 
+> **Dormant since 2026-12-18 (owner decision).** Codex is not in use. This file, `.codex/` and `.agents/` are kept for a later return but are **not kept in sync** with `CLAUDE.md` while dormant — they may be stale. Before using Codex again, follow `CLAUDE.md` § _Subagents and skills_ → "Reactivating Codex".
+
 4 service repos + workspace. Each service deploys independently as AWS Lambda.
 Per-repo instruction files were consolidated here — repo specifics live in code + each repo's README.
 
