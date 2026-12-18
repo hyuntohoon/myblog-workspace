@@ -1,12 +1,3 @@
 {
-  "mcpServers": {
-    "codex": {
-      "type": "stdio",
-      "command": "/Users/park_hyun/.local/bin/codex",
-      "args": [
-        "mcp-server"
-      ],
-      "env": {}
-    }
-  }
+  "mcpServers": {}
 }
