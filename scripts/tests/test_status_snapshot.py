@@ -102,8 +102,7 @@ class SnapshotFixtureTests(unittest.TestCase):
             self.skipTest("git is not installed")
         self.temp_dir = tempfile.TemporaryDirectory()
         self.repo = Path(self.temp_dir.name)
-        self._git("init", "--quiet")
-        self._git("checkout", "--quiet", "-b", "main")
+        self._git("init", "--quiet", "--initial-branch=main")
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
@@ -362,9 +361,14 @@ class RealRepositoryTests(unittest.TestCase):
         if probe.returncode != 0:
             self.skipTest("not a git checkout")
         snapshot = build_snapshot(ROOT, "HEAD")
-        ids = {item["id"] for item in snapshot["items"]}
-        self.assertIn("SEC-system-hardening", ids)
-        self.assertIn("Active", {item["section"] for item in snapshot["items"]})
+        # Structural only. Naming a real row here would turn CI red on the PR that
+        # finishes that row and deletes it from plan.md.
+        active = [item for item in snapshot["items"] if item["section"] == "Active"]
+        self.assertGreater(len(active), 0)
+        self.assertGreater(len({item["section"] for item in snapshot["items"]}), 1)
+        self.assertEqual(
+            [w for w in snapshot["warnings"] if w["check"] == "V2" and w["id"] is None], []
+        )
         for item in snapshot["items"]:
             if item["headline"] is not None:
                 self.assertLessEqual(len(item["headline"]), HEADLINE_MAX_CHARS)

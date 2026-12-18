@@ -113,8 +113,8 @@ python scripts/status_snapshot.py --ref origin/main | python -m json.tool > /dev
 checker tests pass unchanged. The exporter emits V1 and V2 warnings (Decisions log). Snapshot of
 `origin/main` `a02aa83`: 29 items in 6 sections, 1 warning (V1: `FEAT-genre-recommendation`
 Status `frozen`). Headlines follow the rule literally, so a row whose first bold phrase is not a
-status shows that phrase (for example `not`, `Residual:`). `workspace-check` CI does not run
-`test_status_snapshot.py` yet.
+status shows that phrase (for example `not`, `Residual:`). Shipped in ws #1173; a follow-up PR
+added a `workspace-check` step that runs `test_status_snapshot.py`.
 
 ---
 
