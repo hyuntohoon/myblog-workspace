@@ -25,7 +25,7 @@ so a Korean sheet reads thin by design rather than by defect. RFC §6.6.
 | Korean tracks are **out of scope** — not annotating them may simply be the efficient answer | No design needs a Korean-coverage fallback. The empty-annotation state stays a plain empty state |
 | **Show every annotation** — no editorial selection | No relevance score, no ranking. Order is position in the lyrics |
 | **Always translate the commentary into Korean** | The body a reader sees is Korean; the original language is secondary and collapsible |
-| ~~Host is the **static** reader, not the immersive viewer~~ — **reversed 2026-10-19** (owner): the live viewer shows commentary too | `LyricsSheet.tsx` stays the full reader; `LyricsViewer.tsx` marks lines and opens one note at a time — see "Amendments, 2026-10-19" |
+| Host is the **static** reader, not the immersive viewer — reversed 2026-10-19, **restored 2026-12-18** (owner) | `LyricsSheet.tsx` is the only place commentary renders. `LyricsViewer.tsx` shows none and keeps only the `전체 가사` count and the return trip — see "Amendment, 2026-12-18" |
 
 ## Constraints measured from real data — a design that breaks one is wrong
 
@@ -279,7 +279,8 @@ front #498, #500, #501.
 - **Plain words for the controls.** One `해설 표시` select (자동 / 노란 칠 / 밑줄 / 왼쪽 괄호만 / 연 해설만 칠)
   replaces the four chips. A hint line names the mark the reader is looking at, counts the in-text
   annotations, and jumps to the drawer. Drawer rows preview the Korean body.
-- **Reversal: the live viewer shows commentary (owner decision 2026-10-19).** Each objection in
+- **Reversal: the live viewer shows commentary (owner decision 2026-10-19).** *Undone 2026-12-18,
+  see below.* Each objection in
   "Where this lands" below is met as follows: the mark is a text decoration on an inline span, not a
   control inside the line `<button>`; one chip outside the lines opens the focused line's note; that
   note sits in an overlay inside `.lyv-body`, so the cached offsets and `boxH` never change; and
@@ -292,10 +293,25 @@ front #498, #500, #501.
   own 44px box with its pill drawn by a wrapper `::before`. The commentary chip went 36 → 44px.
   The docked ContextPanel sheet had a clickthrough in the same pass and showed no defect.
 
+## Amendment, 2026-12-18 — commentary leaves the live viewer again
+
+The owner removed the live-viewer commentary (front #507): the dotted underline, the `이 줄 해설 보기`
+chip and the in-viewer panel. The live viewer is being made compact, in the manner of a streaming
+app's lyrics screen, and commentary does not fit that screen.
+
+How the 2026-10-19 choice was made, so the next reader does not repeat it: it was answered from a
+three-option question (`A-1만 (추천)` / `A-1 + A-2` / `A는 보류`) whose labels leaned on internal
+names ("07-26 결정", "라이브 뷰어"). The shipped interaction also differed from the option text: the
+option said tapping the mark opens the note, while the build opened it from a separate chip, because
+a line is already a seek `<button>`. That change was not put back to the owner.
+
+What stays from that pass: `전체 가사` carries the commentary count (A-1), and a sheet opened from the
+viewer closes back into it. The note-text helpers in `annotations.ts` stay; the sheet uses them.
+
 ## Where this lands
 
-*(The reasons below were the 2026-07-26 case for a sheet-only host. They are kept as history, and the
-amendment above records how each one is met.)*
+*(The reasons below were the 2026-07-26 case for a sheet-only host. They were set aside on 2026-10-19
+and hold again since 2026-12-18.)*
 
 The host is **`myblog_front/src/components/member/lyrics/LyricsSheet.tsx`** — the static reader that
 already shipped (FEAT-lyrics-sheet, 2026-07-08), not `LyricsViewer.tsx`:
