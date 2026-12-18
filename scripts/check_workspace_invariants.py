@@ -50,9 +50,30 @@ def extract_active_rows(plan_text: str) -> list[PlanRow]:
         active_index = next(i for i, line in enumerate(lines) if line.strip() == ACTIVE_HEADING)
     except StopIteration as exc:
         raise ValueError(f"missing {ACTIVE_HEADING!r} section") from exc
+    return _rows_in_section(lines, active_index + 1)
 
+
+def extract_section_rows(plan_text: str) -> list[tuple[str, PlanRow]]:
+    """Return ``(section, row)`` for top-level rows under every ``##`` section.
+
+    ``section`` is the heading text without ``## ``. Rows follow the same rules as
+    :func:`extract_active_rows`; ``###`` subheadings stay inside their ``##``
+    section, and rows before the first ``##`` heading belong to no section and
+    are not returned.
+    """
+    lines = plan_text.splitlines()
+    section_rows: list[tuple[str, PlanRow]] = []
+    for index, line in enumerate(lines):
+        if TOP_LEVEL_HEADING_RE.match(line):
+            section = TOP_LEVEL_HEADING_RE.sub("", line, count=1).strip()
+            section_rows.extend((section, row) for row in _rows_in_section(lines, index + 1))
+    return section_rows
+
+
+def _rows_in_section(lines: list[str], start: int) -> list[PlanRow]:
+    """Collect top-level rows from ``lines[start]`` up to the next ``##`` heading."""
     rows: list[PlanRow] = []
-    index = active_index + 1
+    index = start
     while index < len(lines):
         line = lines[index]
         if TOP_LEVEL_HEADING_RE.match(line):

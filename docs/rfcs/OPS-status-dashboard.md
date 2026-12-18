@@ -1,6 +1,6 @@
 # OPS-status-dashboard: a live status board derived from plan.md and the RFCs
 
-- **Status**: draft
+- **Status**: in-progress (Step 1) — accepted and Step 1 authorized by the owner in-session 2026-12-18
 - **Owner**: site owner
 - **Created**: 2026-12-18
 - **Plan row**: `docs/plan.md` → OPS-status-dashboard
@@ -108,6 +108,14 @@ python -m unittest discover -s scripts/tests -p 'test_status_snapshot.py' -v
 python scripts/status_snapshot.py --ref origin/main | python -m json.tool > /dev/null
 ```
 
+**Execution record (2026-12-18)**: `scripts/status_snapshot.py` and 20 tests added.
+`extract_active_rows` and the new `extract_section_rows` share one row collector, and the 23
+checker tests pass unchanged. The exporter emits V1 and V2 warnings (Decisions log). Snapshot of
+`origin/main` `a02aa83`: 29 items in 6 sections, 1 warning (V1: `FEAT-genre-recommendation`
+Status `frozen`). Headlines follow the rule literally, so a row whose first bold phrase is not a
+status shows that phrase (for example `not`, `Residual:`). `workspace-check` CI does not run
+`test_status_snapshot.py` yet.
+
 ---
 
 ### Step 2 — Board artifact and first sync
@@ -169,6 +177,7 @@ event.
 1. **`frozen` as a lifecycle state.** `FEAT-genre-recommendation` uses it. `docs/rfcs/README.md`
    and the checker do not list it. Possible answers: add it to the README and `RFC_STATE_RE`; or
    map it to `draft` with a note; or leave it as a V1 warning. Blocks: how Step 1 classifies it.
+   **Resolved 2026-12-18 (owner): V1 warning.** See the Decisions log.
 2. **Safety-net cadence.** Daily, weekly or none. Each run is one cloud session. Blocks Step 5.
 3. **Done vs dropped.** Row removal alone cannot say which. Possible answers: a commit-subject
    convention for removal (`docs(plan): done <ID>` / `docs(plan): drop <ID>`); or look the ID up in
@@ -190,3 +199,7 @@ event.
 | 2026-12-18 | Mac sync deferred if costly; it is a consideration, not a requirement (owner). | — |
 | 2026-12-18 | Reuse the `check_workspace_invariants.py` parser instead of writing a second one. | 1 |
 | 2026-12-18 | Off-the-shelf tools reviewed and not adopted. Backlog.md needs a file-per-task format and a localhost-only UI. Hook observability dashboards show activity, not plan state. | — |
+| 2026-12-18 | **Status draft → accepted → in-progress (Step 1)** (owner, in-session approval). | 1 |
+| 2026-12-18 | Open question 1: `frozen` is not added to the known states. The exporter reports the RFC's own leading word as `rfc_status` (for example `frozen`) and adds a V1 warning. `docs/rfcs/README.md` and `RFC_STATE_RE` stay unchanged (owner). | 1 |
+| 2026-12-18 | Open questions 3 and 4 are deferred to Step 2 (owner). | 2 |
+| 2026-12-18 | The exporter computes V1 and V2 itself, because both depend only on the committed `origin/main` text, and emits them in `warnings[]`. V3 and V4 need the board's state, so the sync procedure applies them (Step 3). | 1 |

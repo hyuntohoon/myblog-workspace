@@ -74,8 +74,8 @@ Active workspace tracker for cross-repo work. Each row carries `Scope / Order (i
     `retries: 0` so a flake shows red. Evidence so far: green on 2 PR pushes. Promote only on repeated
     PR evidence; the decision is the owner's. → the RFC, *Step 5 follow-ups*, item 5.
 
-- **OPS-status-dashboard** — **draft (owner request 2026-12-18; not yet accepted).** A live status board (claude.ai artifact + db) derived from this file and the RFCs; Claude sessions write to it, a gate keeps it consistent with `origin/main`.
-  <!-- rfc: docs/rfcs/OPS-status-dashboard.md | status: draft -->
+- **OPS-status-dashboard** — **in-progress (Step 1: snapshot exporter); accepted and Step 1 authorized by the owner 2026-12-18.** A live status board (claude.ai artifact + db) derived from this file and the RFCs; Claude sessions write to it, a gate keeps it consistent with `origin/main`.
+  <!-- rfc: docs/rfcs/OPS-status-dashboard.md | status: in-progress -->
   → `docs/rfcs/OPS-status-dashboard.md`.
 
 ---
