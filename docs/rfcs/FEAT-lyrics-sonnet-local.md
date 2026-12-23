@@ -1,6 +1,6 @@
 # FEAT-lyrics-sonnet-local: translate with Claude Sonnet from the owner's Windows PC
 
-- **Status**: draft
+- **Status**: accepted (owner, 2026-12-24)
 - **Owner**: site owner
 - **Created**: 2026-12-23
 - **Plan row**: `plan.md` → FEAT-lyrics-sonnet-local
