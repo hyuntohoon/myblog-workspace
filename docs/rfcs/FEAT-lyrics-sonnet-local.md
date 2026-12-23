@@ -10,7 +10,7 @@
 
 ## Goal
 
-Lyrics and Genius-annotation translation runs on the owner's Windows PC with Claude Sonnet through the owner's Claude subscription (`claude -p`). No GPT, no Claude API key, no dependency on the Mac. New translations also say which lines continue the previous line's sentence, and the mini player shows such lines together.
+Lyrics and Genius-annotation translation runs on the owner's Windows PC with Claude Sonnet through the owner's Claude subscription (`claude -p`). No GPT, no Claude API key, no dependency on the Mac. New translations also say which lines continue the previous line's sentence, and the mini player and web viewer show such lines together.
 
 ## Non-goals
 
@@ -65,7 +65,7 @@ A manual request whose source is **stopped** is set to `failed` with the work ro
 
 **Windows porting points.** The native `claude.exe` only (an npm `claude.cmd` would pass the multi-line prompt through `cmd.exe`), started with `CREATE_NO_WINDOW`. The worker writes its own log file, since Task Scheduler does not redirect output. UTF-8 is explicit for state files and installer reads and writes too. A busy lock must still end the second start quietly, and a blocking lock must wait past the about 10 seconds that `msvcrt.locking` allows by itself.
 
-**Limits.** Daily cap starts at **50** sources (GPT ran at 300). Translation shares the subscription's usage limit with the owner's own Claude work, and the guard sees neither interactive sessions nor other machines' jobs.
+**Limits.** **No daily cap at first** (owner, 2026-12-23): the point is to see that it works. The current store refuses when `daily_cap <= 0` or is reached, so Step 2 adds an explicit "no cap" value, and the cap stays available to set later. Without it, a backlog runs one call after another until the subscription throttles, which also stalls the owner's other Claude work; the guard's cooldown, the refusal pause and the Stop control still apply. The guard sees neither interactive sessions nor other machines' jobs.
 
 **Visibility.** Heartbeat key stays `gpt-translate-poller`, so the admin pause button keeps working without a shared_db key change. The catalog's name, executor and provider text change, and `location` gains `windows`.
 
@@ -122,7 +122,7 @@ Add `windows` to `Location` in `automation_catalog.py` and update the job row an
 
 ### Step 5 — backend and front: serve and show the marks
 
-Add optional `cont` to `LyricsSegment`, copy it in `attach_translation` only when the translation is `done` and current, and follow `docs/contracts/README.md` (backend `openapi.json`, workspace contract, `schema.sql` comment, front `api.gen.ts`). The mini player highlights a group together and keeps it spaced as one sentence, as in the mockup. Independent of Step 4; before Step 2's marks exist it changes nothing.
+Add optional `cont` to `LyricsSegment`, copy it in `attach_translation` only when the translation is `done` and current, and follow `docs/contracts/README.md` (backend `openapi.json`, workspace contract, `schema.sql` comment, front `api.gen.ts`). The mini player **and the web lyrics viewer** (owner, 2026-12-23) highlight a group together and keep it spaced as one sentence, as in the mockup (`MiniPlayer.tsx`, `LyricsViewer.tsx`; check whether `LyricsSheet.tsx` needs it). Independent of Step 4; before Step 2's marks exist it changes nothing.
 
 **Verification**: required checks in both repos; a real-browser clickthrough with a marked and an unmarked song.
 
@@ -132,7 +132,7 @@ Add optional `cont` to `LyricsSegment`, copy it in `attach_translation` only whe
 
 ### Step 6 — existing translations (only after the owner chooses)
 
-Songs already translated have no marks. First count them read-only (not known yet; the GPT worker ran hundreds of requests a day, so expect thousands). Each processed song is one model call: 1,000 songs at 50 a day is 20 days, sharing the subscription limit with new translations.
+Songs already translated have no marks. First count them read-only (not known yet; the GPT worker ran hundreds of requests a day, so expect thousands). Each processed song is one model call, sharing the subscription limit with new translations.
 
 | Option | What it does | Cost | Risk |
 |---|---|---|---|
@@ -142,7 +142,7 @@ Songs already translated have no marks. First count them read-only (not known ye
 
 What each needs, beyond the above:
 
-- **B**: its own write path, since finished work rows are otherwise immutable. Only `done`, current-fingerprint, `origin='poller'` rows; the update is guarded by the `updated_at` that was read. It also marks the matching `done` work row (keeping `_translator_model`), because a lyric re-pick with the same text requeues the song and `prepare` then republishes the stored work result, which would drop the marks. A local list of track id, outcome and time drives selection (a refused song is not tried again), the daily count and rollback: the worker's cap only counts work-row attempts, so B subtracts its own calls from the same daily cap. Manual translations are left alone.
+- **B**: its own write path, since finished work rows are otherwise immutable. Only `done`, current-fingerprint, `origin='poller'` rows; the update is guarded by the `updated_at` that was read. It also marks the matching `done` work row (keeping `_translator_model`), because a lyric re-pick with the same text requeues the song and `prepare` then republishes the stored work result, which would drop the marks. A local list of track id, outcome and time drives selection (a refused song is not tried again), and rollback. If a daily cap is set later, B must count against it too: the worker's cap only counts work-row attempts. Manual translations are left alone.
 - **C**: a new `translator_version` (the same one republishes the cached result without a model call); the daily cap, running slots, `submit` and `fail` made aware of both versions; the backend catalog's `GPT_LYRICS_VERSION` and `_GPT_QUEUES`; a producer that does not set the row to `requested` (that hides the Korean until success); and a way past the early `cached` return in `prepare`. A new version would also reopen sources stopped under the old one, so C must select only songs that have a finished translation.
 
 **Recommendation**: A now; try B on 10 songs after Step 4 and let the owner judge how it reads. Drop it if it reads badly; consider C only for songs the owner picks.
@@ -157,10 +157,10 @@ What each needs, beyond the above:
 
 Each has a recommendation that is adopted unless the owner says otherwise.
 
-1. **Daily cap** (Step 2): 50, raised after a week of observed usage.
-2. **AWS credentials** (Step 4): a dedicated IAM user limited to reading `/myblog/backend` and decrypting it, created by the owner, not a copy of admin credentials.
-3. **Existing songs** (Step 6): leave them for now; pilot the marks-only pass on 10 songs.
-4. **Web lyrics viewer** (Step 5): mini player only at first.
+1. **AWS credentials** (Step 4): a dedicated IAM user limited to reading `/myblog/backend` and decrypting it, created by the owner, not a copy of admin credentials.
+2. **Existing songs** (Step 6): leave them for now; pilot the marks-only pass on 10 songs.
+
+---
 
 ## Decisions log
 
@@ -170,3 +170,5 @@ Each has a recommendation that is adopted unless the owner says otherwise.
 | 2026-12-23 | No Claude API; run on the Windows PC with the subscription | — |
 | 2026-12-23 | Member requests are included, risk accepted | — |
 | 2026-12-23 | Lyric mockup approved, with sentence grouping | 2, 5 |
+| 2026-12-23 | No daily cap for now; first see that it works | 2 |
+| 2026-12-23 | Sentence grouping goes into the web lyrics viewer too | 5 |
