@@ -153,11 +153,24 @@ What each needs, beyond the above:
 
 ---
 
+## Step 0 results (2026-12-24)
+
+One attempt per item, `claude -p` with `claude-sonnet-5-6` on the owner's Windows PC (Pro plan). Read-only DB access; nothing written.
+
+- **Lyrics: 20/20 aligned, 0 refusals**: "It Might Be Time", 9 songs picked from rows where the retired Sonnet engine left a Korean prose answer, and 10 songs with a finished translation. Average 10.7 s and about 1,800 output tokens a song.
+- **Sentence marks:** 11 of 20 songs got them; the longest group was 3 lines.
+- **Annotations: 4/10 at first.** All 6 failures returned the Korean under `text` instead of `text_ko`. With one added sentence naming the key, 10/10 passed. Step 2 must include that sentence and keep the shape check.
+- **Limits of the measurement:** a small sample (0 refusals in 20 does not rule out a rate of about 10%); line splitting was a simplified copy of the backend normalizer; translation quality is for the owner to judge; the share of the Pro usage limit per song was not measured.
+- **Found on the way:** the last completed GPT work row is dated 2026-11-11, so the Mac worker appears to have stopped; 1,074 annotations are pending.
+- **Access:** IAM user `myblog-translate-pc` exists (created 2026-12-24 with the CLI, outside Terraform), limited to reading and decrypting `/myblog/backend`. It has no access key yet.
+
+---
+
 ## Open questions
 
 Each has a recommendation that is adopted unless the owner says otherwise.
 
-1. **AWS credentials** (Step 4): a dedicated IAM user limited to reading `/myblog/backend` and decrypting it, created by the owner, not a copy of admin credentials.
+1. **AWS credentials** (Step 4): the dedicated IAM user exists; the owner issues its access key and configures it on the PC.
 2. **Existing songs** (Step 6): leave them for now; pilot the marks-only pass on 10 songs.
 
 ---
