@@ -52,7 +52,7 @@ REFUSAL_PAUSE = 5
 CLI_ERROR_PAUSE = 3
 # A run stops claiming after any of these.
 FINAL = frozenset({'idle', 'scan_wrap', 'daily_budget', 'owner_paused', 'worker_paused', 'site_paused', 'disabled',
-                   'claude_throttled', 'claude_cooldown', 'lease_too_short', 'temporary_error',
+                   'claude_throttled', 'claude_cooldown', 'lease_too_short', 'temporary_error', 'model_changed',
                    'claude_cli_missing', 'claude_signed_out', 'claude_account_rejected', 'claude_unknown_model'})
 USAGE_FIELDS = ('input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_tokens')
 AGENT_KEY = 'gpt-translate-poller'
@@ -134,12 +134,18 @@ def bind_album(db, row):
     return True
 
 
+def daily_cap(settings):
+    """None is "no cap"; a value that is not a number admits nothing."""
+    cap = settings.get('daily_cap')
+    return cap if cap is None or type(cap) is int else 0
+
+
 class QueueWorker:
-    def __init__(self, engine, state, client, daily_cap=None, clock=time.time, heartbeat=None,
+    def __init__(self, engine, state, client, clock=time.time, heartbeat=None,
                  preflight=ensure_subscription_available):
         self.engine, self.state, self.client, self.clock = engine, state, client, clock
         self.heartbeat, self.preflight = heartbeat, preflight
-        self.store = GPTTranslationStore(daily_cap)
+        self.store = GPTTranslationStore(daily_cap(state.settings()))
         self._site_lock = threading.Lock()
         self._site = (None, False)  # (monotonic time of the last read, paused)
         self.site_pause_ttl = SITE_PAUSE_TTL
@@ -202,6 +208,8 @@ class QueueWorker:
         held = self.held()
         if held:
             return held
+        # Re-read for every claim: a cap set during a long run must stop it.
+        self.store.daily_cap = daily_cap(self.state.settings())
         scan = self.state.read('scan.json', {'cursor': ''})
         with Session(self.engine) as db:
             requested = list(db.execute(text(REQUESTS)).mappings())
@@ -318,18 +326,15 @@ class QueueWorker:
         held = self.held(controls)
         expected = controls.get('model')
         if held or (expected and expected != model):
-            # Only the owner's own stop or model change cancels the source. A worker or site
-            # pause releases the claim and returns its attempt: no inference ran.
-            if controls.get('pause_reason') == 'owner_paused' or not held:
-                self._release(claim, 'user_cancelled', refund=False)
-            else:
-                self._release(claim, 'claim_released', refund=True)
-                if restore:
-                    restore()
-            return held or 'owner_paused'
+            # A stop, a pause or a changed model says nothing about the source, and no
+            # inference ran: the claim goes back with its attempt and its turn.
+            self._release(claim, 'claim_released', refund=True)
+            if restore:
+                restore()
+            return held or 'model_changed'
         # No DB connection/transaction remains open at this point.
         try:
-            segments, actual_model, usage = self.client.translate(claim, model, claimed_at=claimed_at)
+            segments, actual_model, usage = self.client.translate(claim, model, claimed_at=claimed_at, held=self.held)
             try:
                 validate_segments(claim['segments'], segments)
             except HTTPException:
@@ -351,7 +356,7 @@ class QueueWorker:
 
     def _failed(self, row, claim, error, restore):
         """Apply one row of the refusal and failure table."""
-        log.warning('Claude translation failed (%s: %s)', error.kind, error.reason)
+        log.warning('Claude translation not completed (%s: %s)', error.kind, error.reason)
         if error.kind in ('fatal', 'released'):
             if error.kind == 'fatal':
                 # A pause MUST stop consumption even when DB cleanup fails.
@@ -490,9 +495,6 @@ def run_once(state, smoke):
             if not smoke and not settings.get('enabled'):
                 idle_heartbeat(state, 'stopped')
                 return 0
-            cap = settings.get('daily_cap')
-            if cap is not None and type(cap) is not int:
-                cap = 0  # An unreadable cap admits nothing.
             url = automation_heartbeat.database_url()
             beat = automation_heartbeat.Heartbeat(url, AGENT_KEY, HEARTBEAT_SECONDS)
             engine = create_engine(url.replace('postgresql://', 'postgresql+psycopg://', 1),
@@ -501,7 +503,7 @@ def run_once(state, smoke):
                 workdir = state.directory / 'claude-cwd'  # empty: no project context for the CLI
                 workdir.mkdir(mode=0o700, exist_ok=True)
                 client = ClaudeClient(Path(settings.get('binary') or DEFAULT_BINARY), workdir)
-                worker = QueueWorker(engine, state, client, cap, heartbeat=beat)
+                worker = QueueWorker(engine, state, client, heartbeat=beat)
                 # A smoke stays one owner-authorized item.
                 model = settings['model']
                 outcomes = {worker.tick(model): 1} if smoke else worker.run(model)

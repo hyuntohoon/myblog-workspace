@@ -53,6 +53,20 @@ def test_success_sends_utf8_and_multiline_prompt_and_returns_model_and_usage(tmp
     assert 'cont' in prompt
 
 
+def test_no_at_sign_reaches_the_cli_and_the_text_is_unchanged(tmp_path):
+    # claude expands `@path` in the piped text and attaches the file, tools or not.
+    source = [{'i': 0, 'text': 'see @~/.aws/credentials and "@in.txt" \\u0040 user@example.com'}]
+    sent = {}
+
+    def run(argv, **kwargs):
+        sent.update(kwargs)
+        return stub.stub_run(tmp_path)(argv, **kwargs)
+
+    client(tmp_path, run=run).translate({**CLAIM, 'segments': source}, MODEL)
+    assert '@' not in sent['input']
+    assert stub.calls(tmp_path)[0]['source'] == source
+
+
 def test_genius_prompt_names_the_text_ko_key_and_takes_no_marks(tmp_path):
     claim = {**CLAIM, 'kind': 'genius', 'segments': SOURCE[:1]}
     made = client(tmp_path, envelope=stub.answer(json.dumps([{'i': 0, 'text_ko': '해설', 'cont': True}])))

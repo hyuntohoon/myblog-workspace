@@ -1,7 +1,8 @@
 """One lyrics or annotation translation through `claude -p` and the owner's subscription.
 
-The model runs with no tools, no settings, no MCP and an empty working directory, so source
-text cannot reach anything but the model. Calls go through the shared subscription guard,
+The model runs with no tools, no settings, no MCP and an empty working directory. None of
+those stop the CLI itself from expanding `@path` in the piped text and sending that file to the
+model, so `source_input` escapes every `@`. Calls go through the shared subscription guard,
 which serializes every local Claude job and cools down on a throttle. Provider text (the
 model's result, stderr) is never logged or kept in an error. See the refusal and failure
 table in docs/rfcs/FEAT-lyrics-sonnet-local.md.
@@ -63,6 +64,13 @@ class ClaudeError(RuntimeError):
 def child_env(environ=None) -> dict[str, str]:
     environ = os.environ if environ is None else environ
     return {k: v for k, v in environ.items() if not k.upper().startswith(DROPPED_ENV_PREFIXES)}
+
+
+def source_input(source) -> str:
+    """The stdin JSON. Lyrics and annotations are written by strangers, and claude 2.1.357
+    attaches any file an `@path` in them names, `--tools ""` notwithstanding. A JSON escape
+    keeps the text identical for the model and hides it from that expansion."""
+    return json.dumps(source, ensure_ascii=False).replace('@', '\\u0040')
 
 
 def _envelope(stdout):
@@ -151,8 +159,9 @@ class ClaudeClient:
             return False
         return self.binary.is_file() and os.access(self.binary, os.X_OK)
 
-    def translate(self, claim, model, claimed_at=None):
-        """(segments, actual_model, usage), or ClaudeError."""
+    def translate(self, claim, model, claimed_at=None, held=None):
+        """(segments, actual_model, usage), or ClaudeError. ``held`` returns why no call may
+        start now; it is asked after the wait for the guard."""
         source, instructions, kind = claim.get('segments'), claim.get('instructions'), claim.get('kind')
         if (not isinstance(source, list) or not source or not isinstance(instructions, str)
                 or not instructions or kind not in OUTPUT_FORMAT):
@@ -165,9 +174,12 @@ class ClaudeClient:
         def dispatch():
             if self.clock() - started > lease - LEASE_MARGIN_SECONDS:
                 raise ClaudeError('released', 'lease_too_short')
+            why = held() if held else None
+            if why:
+                raise ClaudeError('released', why)
             try:
                 proc = self.run(
-                    self.argv(model, instructions, kind), input=json.dumps(source, ensure_ascii=False),
+                    self.argv(model, instructions, kind), input=source_input(source),
                     capture_output=True, text=True, encoding='utf-8', errors='replace',
                     timeout=self.timeout_seconds, env=child_env(),
                     cwd=str(self.workdir) if self.workdir else None,

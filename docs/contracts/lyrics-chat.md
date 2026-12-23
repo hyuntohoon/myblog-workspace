@@ -38,7 +38,7 @@ With the runtime's `.venv\Scripts\python.exe`:
 |---|---|
 | `runtime\scripts\worker_control.py status` | switch, model, cap, pause reason, today's tokens |
 | `... enable` | turns the worker on and clears a pause |
-| `... stop` | no new model call; a running one finishes |
+| `... stop` | no new model call; a running one finishes; nothing is cancelled |
 | `... cap 200` / `... cap none` | calls per UTC day. **Default: no cap** |
 
 The task and `enabled` are separate switches: both must be on. After the install,
@@ -90,8 +90,13 @@ lock files. It holds no credentials.
 The CLI runs with `--safe-mode --tools "" --strict-mcp-config --setting-sources ""
 --no-session-persistence` from the empty directory, with UTF-8 pipes and no console
 window. `ANTHROPIC_*` and `CLAUDE_CODE_USE_*` are removed from its environment,
-because `-p` would prefer an API key over the subscription. Source text and the
-instructions are all that reaches the model; no result text or stderr is logged.
+because `-p` would prefer an API key over the subscription. No result text or
+stderr is logged.
+
+Those flags do **not** stop the CLI from expanding `@path` in the piped text and
+sending that file to the model (reproduced on claude 2.1.357). Lyrics and
+annotations are written by strangers, so every `@` is sent as the JSON escape
+`\u0040`. Do not remove that, and recheck it when the CLI's input handling changes.
 
 No DB transaction spans a model call. Failed or partial results never publish, and
 expired or replaced claims, changed sources, withdrawn album demand, newer requests

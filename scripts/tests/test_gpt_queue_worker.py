@@ -35,7 +35,7 @@ class FakeClient:
         self.calls = []
         self.hook, self.error = hook, error
 
-    def translate(self, claim, model, claimed_at=None):
+    def translate(self, claim, model, claimed_at=None, held=None):
         self.calls.append((claim, model))
         if self.hook:
             self.hook(claim)
@@ -376,7 +376,8 @@ def test_a_refusal_is_terminal_and_fails_the_request(queue, envelope, code):
     assert work(queue) == {'status': 'retryable_error', 'attempts': 1, 'last_reason': 'refused'}
     assert translation(queue) == {'status': 'failed', 'error': 'refused'}
     # The viewer's retry: failed again, without a model call.
-    execute(queue, "UPDATE track_lyrics_translations SET status='requested', requested_at=now()+interval '1 second'")
+    execute(queue, "UPDATE track_lyrics_translations SET status='requested', requested_at=now()+interval '1 second' "
+            "WHERE track_id=:id", id=queue['tracks'][0])
     lap(w)
     assert translation(queue) == {'status': 'failed', 'error': 'refused'}
     assert len(stub.calls(queue['state'].directory)) == 1
@@ -454,19 +455,58 @@ def test_marks_are_stored_published_and_cleaned(queue):
     assert 'cont' not in stored['segments'][0]
 
 
-@pytest.mark.parametrize('control,last_reason,attempts', [
-    ({'pause_reason': 'owner_paused'}, 'user_cancelled', 1),
-    ({'pause_reason': 'claude_errors'}, 'claim_released', 0)])
-def test_only_the_owner_stop_cancels_a_claimed_source(queue, control, last_reason, attempts):
+@pytest.mark.parametrize('control,outcome', [
+    ({'pause_reason': 'owner_paused'}, 'owner_paused'),
+    ({'pause_reason': 'claude_errors'}, 'worker_paused'),
+    ({'model': 'another-model'}, 'model_changed')])
+def test_a_stop_after_the_claim_never_cancels_the_source(queue, control, outcome):
     request(queue)
     client = FakeClient()
     w = worker(queue, client)
     claimed = w._claim()
     # The controls change between the claim and the model call.
     queue['state'].update_settings(**control)
-    assert w._infer(MODEL, *claimed) in ('owner_paused', 'worker_paused')
+    assert w._infer(MODEL, *claimed) == outcome and outcome in FINAL
     assert client.calls == []
-    assert work(queue) == {'status': 'retryable_error', 'last_reason': last_reason, 'attempts': attempts}
+    assert work(queue) == {'status': 'retryable_error', 'last_reason': 'claim_released', 'attempts': 0}
+    queue['state'].update_settings(enabled=True, pause_reason=None, model=MODEL)
+    assert w.tick(MODEL) == 'saved'
+
+
+def test_a_stop_while_waiting_for_the_guard_starts_no_call(queue):
+    request(queue)
+    client = stubbed(queue)
+    inner = client.call
+
+    def stopped_while_waiting(operation, feature):
+        queue['state'].update_settings(enabled=False, pause_reason='owner_paused')
+        return inner(operation, feature=feature)
+
+    client.call = stopped_while_waiting
+    assert worker(queue, client).tick(MODEL) == 'owner_paused'
+    assert stub.calls(queue['state'].directory) == []
+    assert work(queue) == {'status': 'retryable_error', 'last_reason': 'owner_paused', 'attempts': 0}
+
+
+def test_a_cap_set_during_a_run_stops_it(queue):
+    for index in range(3):
+        request(queue, index)
+    def cap(_):
+        queue['state'].update_settings(daily_cap=0)
+    client = FakeClient(hook=cap)
+    assert worker(queue, client).run(MODEL) == {'saved': 1, 'daily_budget': 1}
+
+
+def test_a_manual_request_revives_a_cancelled_work_row(queue):
+    demand(queue)
+    with Session(queue['engine']) as db:
+        bind_album(db, candidate(queue, queue['jobs'][0]))
+        db.commit()
+    execute(queue, "UPDATE lyrics_translation_work SET status='cancelled' WHERE track_id=:id", id=queue['tracks'][0])
+    execute(queue, 'UPDATE lyrics_album_jobs SET cancelled=true WHERE id=:id', id=queue['jobs'][0])
+    request(queue)
+    assert worker(queue).tick(MODEL) == 'saved'
+    assert translation(queue)['status'] == 'done'
 
 
 @pytest.mark.parametrize('cleanup_error', ['claim_lost', 'database_failed'])
@@ -487,11 +527,11 @@ def test_a_pause_survives_failed_claim_cleanup(queue, monkeypatch, cleanup_error
 
 def test_main_wires_the_claude_client_without_a_cap(queue, monkeypatch, beats):
     import scripts.gpt_queue_worker as module
-    queue['state'].update_settings(binary=str(Path(sys.executable)))
+    queue['state'].update_settings(binary=str(Path(sys.executable)), daily_cap=None)
     seen = {}
     class Recorder:
-        def __init__(self, engine, state, client, daily_cap, heartbeat=None):
-            seen.update(client=client, daily_cap=daily_cap)
+        def __init__(self, engine, state, client, heartbeat=None):
+            seen.update(client=client)
         def run(self, model):
             seen.update(model=model)
             return {'idle': 1}
@@ -500,7 +540,7 @@ def test_main_wires_the_claude_client_without_a_cap(queue, monkeypatch, beats):
     monkeypatch.setattr(automation_heartbeat, 'Heartbeat',
                         lambda *a, **k: type('B', (), {'force': lambda self, f: None, 'maybe': lambda self, f: None})())
     assert module.main(['--state-dir', str(queue['state'].directory)]) == 0
-    assert isinstance(seen['client'], ClaudeClient) and seen['daily_cap'] is None and seen['model'] == MODEL
+    assert isinstance(seen['client'], ClaudeClient) and seen['model'] == MODEL
     assert (queue['state'].directory / 'claude-cwd').is_dir()
     assert 'Translation queue run' in (queue['state'].directory / 'worker.log').read_text(encoding='utf-8')
 
@@ -549,11 +589,13 @@ def test_budget_refusal_keeps_the_cursor_before_the_row(queue):
     key, at = request_key(queue)
     # Its priority attempt is spent, so only the cursor scan can reach it.
     queue['state'].write('scan.json', {'cursor': key[:-1], 'requests': {key: at}})
-    spent = worker(queue, daily_cap=0)
+    queue['state'].update_settings(daily_cap=0)
+    spent = worker(queue)
     assert spent.tick(MODEL) == 'daily_budget'
     assert spent.tick(MODEL) == 'daily_budget'
     assert queue['state'].read('scan.json')['cursor'] == key[:-1]
     client = FakeClient()
+    queue['state'].update_settings(daily_cap=None)
     assert worker(queue, client).tick(MODEL) == 'saved'
     assert client.calls[0][0]['spotify_track_id'] == queue['spotify'][0]
 
@@ -563,10 +605,12 @@ def test_request_behind_the_cursor_is_tried_first_and_keeps_its_turn_on_no_budge
     key, _ = request_key(queue)
     # The cursor already passed it (the Bad Habit incident, 2026-10-19).
     queue['state'].write('scan.json', {'cursor': key})
-    spent = worker(queue, daily_cap=0)
+    queue['state'].update_settings(daily_cap=0)
+    spent = worker(queue)
     assert spent.tick(MODEL) == 'daily_budget'
     assert key not in queue['state'].read('scan.json').get('requests', {})
     client = FakeClient()
+    queue['state'].update_settings(daily_cap=None)
     assert worker(queue, client).tick(MODEL) == 'saved'
     assert client.calls[0][0]['spotify_track_id'] == queue['spotify'][0]
 

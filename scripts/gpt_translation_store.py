@@ -238,7 +238,9 @@ class GPTTranslationStore:
         token = _execute(db, """UPDATE lyrics_translation_work SET status='running',
             attempts=attempts+1,claim_token=gen_random_uuid(),lease_until=now()+interval '20 minutes',
             updated_at=now() WHERE id=:id AND ((status IN ('ready','retryable_error') AND (next_attempt_at IS NULL OR next_attempt_at<=now()))
-            OR (status='running' AND lease_until<=now()))
+            OR (status='running' AND lease_until<=now())
+            -- Withdrawn album demand cancels a work row; a manual request brings it back.
+            OR (status='cancelled' AND manual_requested))
             AND (manual_requested OR EXISTS (
                 SELECT 1 FROM lyrics_album_tracks lat JOIN lyrics_album_jobs j ON j.id=lat.job_id
                 JOIN lyrics_album_demands d ON d.job_id=j.id JOIN lyrics_discovery_scopes s ON s.id=d.scope_id
