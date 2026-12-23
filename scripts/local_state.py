@@ -21,8 +21,10 @@ else:
 
 DEFAULT_DIR = Path.home() / ".local" / "share" / "myblog-translate"
 DEFAULT_MODEL = "claude-sonnet-5-6"
+DEFAULT_INVALID_PAUSE = 5  # unusable outputs before the worker pauses (owner, 2026-12-24)
 # daily_cap None means "no cap" (owner, 2026-12-23).
-DEFAULT_SETTINGS = {"enabled": False, "model": DEFAULT_MODEL, "daily_cap": None, "pause_reason": None}
+DEFAULT_SETTINGS = {"enabled": False, "model": DEFAULT_MODEL, "daily_cap": None, "pause_reason": None,
+                    "invalid_pause": DEFAULT_INVALID_PAUSE}
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _POLL_SECONDS = 0.1
 # Windows refuses to replace or open a file while another process is reading or replacing it.

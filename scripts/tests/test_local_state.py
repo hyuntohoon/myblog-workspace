@@ -41,7 +41,8 @@ def test_korean_text_round_trips_as_utf8(tmp_path):
 
 def test_defaults_are_disabled_pinned_model_and_no_cap(tmp_path):
     assert LocalState(tmp_path / 's').settings() == {
-        'enabled': False, 'model': DEFAULT_MODEL, 'daily_cap': None, 'pause_reason': None}
+        'enabled': False, 'model': DEFAULT_MODEL, 'daily_cap': None, 'pause_reason': None,
+        'invalid_pause': 5}
     assert DEFAULT_MODEL == 'claude-sonnet-5-6'
 
 
@@ -104,8 +105,10 @@ def control(state, *arguments, capsys):
 
 def test_control_enable_stop_cap_and_status(tmp_path, capsys):
     state = LocalState(tmp_path / 'state')
-    state.update_settings(pause_reason='refusal_streak', refusal_streak=5, error_streak=2)
+    state.update_settings(pause_reason='refusal_streak', refusal_streak=5, error_streak=2, invalid_streak=4)
     shown = control(state, 'enable', capsys=capsys)
+    assert state.settings()['invalid_streak'] == 0 and shown['invalid_pause'] == 5
+    assert control(state, 'invalid-pause', '8', capsys=capsys)['invalid_pause'] == 8
     assert shown['enabled'] is True and shown['pause_reason'] is None and shown['daily_cap'] is None
     assert state.settings()['refusal_streak'] == 0 and state.settings()['error_streak'] == 0
     assert control(state, 'cap', '25', capsys=capsys)['daily_cap'] == 25
@@ -119,3 +122,9 @@ def test_control_enable_stop_cap_and_status(tmp_path, capsys):
 def test_control_refuses_a_bad_cap(tmp_path, value):
     with pytest.raises(SystemExit):
         worker_control.main(['--state-dir', str(tmp_path / 'state'), 'cap', value])
+
+
+@pytest.mark.parametrize('value', ['0', '-1', 'none', '1.5'])
+def test_control_refuses_a_bad_invalid_pause(tmp_path, value):
+    with pytest.raises(SystemExit):
+        worker_control.main(['--state-dir', str(tmp_path / 'state'), 'invalid-pause', value])

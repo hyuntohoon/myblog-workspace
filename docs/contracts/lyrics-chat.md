@@ -40,6 +40,7 @@ With the runtime's `.venv\Scripts\python.exe`:
 | `... enable` | turns the worker on and clears a pause |
 | `... stop` | no new model call; a running one finishes; nothing is cancelled |
 | `... cap 200` / `... cap none` | calls per UTC day. **Default: no cap** |
+| `... invalid-pause 5` | unusable outputs before the worker pauses (default 5) |
 
 The task and `enabled` are separate switches: both must be on. After the install,
 run `runtime\scripts\gpt_queue_worker.py --smoke` once while disabled (one eligible
@@ -60,9 +61,15 @@ which is asked before any claim.
 | CLI missing, signed out, account rejected, unknown model | released, attempt refunded | paused until `enable` |
 | Subscription throttle or cooldown; guard wait left too little lease | released, attempt refunded; cursor and request priority restored | run ends |
 | `stop_reason: "refusal"`, or prose with no `[` | `refused`, terminal | paused after 5 in a row |
-| Empty or broken JSON, wrong shape or alignment | `invalid_output`, two attempts | continues |
+| Empty or broken JSON, wrong shape or alignment | `invalid_output`, two attempts | paused after `invalid_pause` (default 5) with no usable output between |
 | Timeout or a 5xx | `temporary_error`: wait 10 min, 1 h, 6 h; four attempts | run ends |
 | Unrecognised CLI error | as above | run ends; paused after 3 in a row |
+
+**Paused worker.** `status` shows `enabled: false` and a `pause_reason`:
+`refusal_streak`, `claude_errors`, `invalid_streak`, or the CLI condition in the
+first row. A pause claims nothing, so waiting sources use no attempt. Fix the
+cause, then run `enable`, which also resets the counts. For `invalid_streak`,
+check `worker.log` and whether the model or the output format changed.
 
 A manual request whose source is stopped is set to `failed` with the work row's
 reason. The viewer offers a retry, which fails again without a model call. Album
@@ -82,7 +89,7 @@ The backend does not serve `cont` until RFC Step 5.
 ## State and isolation
 
 `%USERPROFILE%\.local\share\myblog-translate\`: `settings.json` (`enabled`,
-`model`, `daily_cap`, `pause_reason`, refusal and error streaks, optional
+`model`, `daily_cap`, `pause_reason`, `invalid_pause`, the three streaks, optional
 `binary`), `scan.json`, `status.json`, `usage.json`, `heartbeat.json`,
 `claude-cwd\` (empty), `worker.log` (rotated, written by the worker itself) and the
 lock files. It holds no credentials.

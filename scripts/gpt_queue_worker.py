@@ -7,7 +7,9 @@ The model is Claude Sonnet through the owner's subscription (scripts/claude_clie
 the shared subscription guard, which is asked before any claim. What a failed call does to
 the claim and the worker is the refusal and failure table of
 docs/rfcs/FEAT-lyrics-sonnet-local.md. A refusal cannot be undone, so REFUSAL_PAUSE of them
-in a row pause the worker; so do CLI_ERROR_PAUSE unrecognised CLI errors in a row.
+in a row pause the worker; so do CLI_ERROR_PAUSE unrecognised CLI errors in a row, and
+`invalid_pause` unusable outputs with no usable one between them (a systematic format
+failure would otherwise work through the whole queue).
 A temporary error ends the run, so an outage costs one attempt per scheduled start.
 Heartbeats (FEAT-automation-admin 2e, `automation_heartbeats`): a run writes at its end, and
 also every HEARTBEAT_SECONDS while it makes progress; a start that runs nothing (stopped,
@@ -45,7 +47,7 @@ from scripts import automation_heartbeat
 from scripts.claude_client import DEFAULT_BINARY, ClaudeClient, ClaudeError
 from scripts.gpt_translation_store import (GPTTranslationStore, SourceStopped, VERSIONS, _source,
                                            validate_segments)
-from scripts.local_state import DEFAULT_DIR, LocalState
+from scripts.local_state import DEFAULT_DIR, DEFAULT_INVALID_PAUSE, LocalState
 
 log = logging.getLogger(__name__)
 REFUSAL_PAUSE = 5
@@ -138,6 +140,12 @@ def daily_cap(settings):
     """None is "no cap"; a value that is not a number admits nothing."""
     cap = settings.get('daily_cap')
     return cap if cap is None or type(cap) is int else 0
+
+
+def invalid_pause(settings):
+    """A value that is not a positive number means the default: the pause cannot be lost."""
+    limit = settings.get('invalid_pause')
+    return limit if type(limit) is int and limit > 0 else DEFAULT_INVALID_PAUSE
 
 
 class QueueWorker:
@@ -342,6 +350,9 @@ class QueueWorker:
         except ClaudeError as error:
             return self._failed(row, claim, error, restore)
         self._note_answer()
+        # Only a usable output ends this streak; a refusal or an error does not.
+        if self.state.settings().get('invalid_streak'):
+            self.state.update_settings(invalid_streak=0)
         self.record_usage(actual_model, usage)
         try:
             with Session(self.engine) as db:
@@ -370,6 +381,7 @@ class QueueWorker:
             self._streak('refusal_streak', REFUSAL_PAUSE, 'refusal_streak', reset=('error_streak',))
         elif error.kind == 'invalid':
             self._note_answer()
+            self._streak('invalid_streak', invalid_pause(self.state.settings()), 'invalid_streak')
         elif error.kind == 'unknown':
             self._streak('error_streak', CLI_ERROR_PAUSE, 'claude_errors')
         if self._release(claim, outcome, refund=False):

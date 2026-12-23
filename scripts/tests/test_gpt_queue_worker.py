@@ -419,6 +419,39 @@ def test_unusable_output_keeps_the_two_attempt_cap(queue, result):
     assert len(stub.calls(queue['state'].directory)) == 2
 
 
+@pytest.mark.parametrize('configured,limit', [(None, 5), (2, 2), (0, 5), ('2', 5)])
+def test_unusable_outputs_in_a_row_pause_and_leave_the_rest_untouched(queue, configured, limit):
+    if configured is not None:
+        queue['state'].update_settings(invalid_pause=configured)
+    for index in range(3):
+        request(queue, index)
+    client = FakeClient(error=ClaudeError('invalid', 'invalid_output'))
+    w = worker(queue, client)
+    outcomes = w.run(MODEL)
+    assert outcomes['invalid_output'] == limit and outcomes['disabled'] == 1
+    assert len(client.calls) == limit
+    assert settings(queue)['enabled'] is False and settings(queue)['pause_reason'] == 'invalid_streak'
+    # Only the calls that ran used an attempt: the pause itself costs no row anything.
+    used = row(queue, 'SELECT coalesce(sum(attempts),0) AS used FROM lyrics_translation_work')['used']
+    assert used == limit
+    assert w.tick(MODEL) == 'worker_paused' and len(client.calls) == limit
+
+
+def test_only_a_usable_output_ends_the_invalid_streak(queue):
+    for index in range(3):
+        request(queue, index)
+    client = FakeClient(error=ClaudeError('invalid', 'invalid_output'))
+    w = worker(queue, client)
+    queue['state'].update_settings(invalid_streak=3)
+    assert advance(w) == 'invalid_output'
+    client.error = ClaudeError('refused', 'refused')
+    assert advance(w) == 'refused'
+    assert settings(queue)['invalid_streak'] == 4 and settings(queue)['pause_reason'] is None
+    client.error = None
+    assert advance(w) == 'saved'
+    assert settings(queue)['invalid_streak'] == 0
+
+
 def test_timeout_backs_off_and_ends_the_run(queue):
     request(queue)
     request(queue, index=1)
