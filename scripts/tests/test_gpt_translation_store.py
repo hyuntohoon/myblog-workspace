@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from scripts.gpt_translation_store import INSTRUCTIONS, GPTTranslationStore
+from scripts.gpt_translation_store import INSTRUCTIONS, GPTTranslationStore, SourceStopped, clean_marks
 from app.services.lyrics_service import LyricsService, compute_body_fingerprint
 
 TEST_DB_URL = os.environ.get("TEST_DB_URL")
@@ -363,3 +363,91 @@ def test_cache_republication_retains_actual_model_and_hides_internal_metadata(ca
         assert view.translation.status == "done"
         assert view.segments[0].text_ko == "첫 줄"
         assert "_translator_model" not in view.model_dump_json()
+
+
+def translation_row(catalog, index=0):
+    with catalog[0].connect() as c:
+        return dict(c.execute(text("SELECT status,error,segments FROM track_lyrics_translations WHERE track_id=:id"),
+                              {"id": catalog[1][index]}).mappings().one())
+
+
+def fail(catalog, claim, reason, **kwargs):
+    with Session(catalog[0]) as db:
+        result = SERVICE.fail(db, UUID(claim["work_id"]), UUID(claim["claim_token"]), reason, **kwargs)
+        db.commit()
+        return result
+
+
+def mark_stopped(catalog, index=0):
+    with Session(catalog[0]) as db:
+        reason = SERVICE.fail_stopped_request(db, catalog[1][index])
+        db.commit()
+        return reason
+
+
+def test_no_cap_admits_past_any_earlier_budget(catalog, monkeypatch):
+    monkeypatch.setattr(SERVICE, "daily_cap", None)
+    edit(catalog, """INSERT INTO lyrics_translation_work
+        (track_id,source_fingerprint,lang,translator_version,attempts)
+        VALUES (:track,:fp,'ko','chatgpt/lyrics-ko-v1',100000)""", track=catalog[1][3], fp="e" * 64)
+    assert prepare(catalog)["status"] == "ready"
+    monkeypatch.setattr(SERVICE, "daily_cap", 10)
+    with pytest.raises(HTTPException) as error:
+        prepare(catalog, index=1)
+    assert error.value.status_code == 429
+
+
+def test_stopped_is_a_distinct_409_and_busy_is_not_stopped(catalog):
+    edit(catalog, "INSERT INTO track_lyrics_translations(track_id,status) VALUES (:id,'requested')", id=catalog[1][0])
+    claim = prepare(catalog)
+    # A live second attempt is at the cap but still running: busy, never marked.
+    edit(catalog, "UPDATE lyrics_translation_work SET attempts=2 WHERE id=:id", id=UUID(claim["work_id"]))
+    with pytest.raises(HTTPException) as error:
+        prepare(catalog)
+    assert error.value.status_code == 409 and not isinstance(error.value, SourceStopped)
+    assert mark_stopped(catalog) is None and translation_row(catalog)["status"] == "requested"
+    # The same attempt left behind by a dead worker is stopped, with no reason recorded.
+    edit(catalog, "UPDATE lyrics_translation_work SET lease_until=now()-interval '1 second' WHERE id=:id",
+         id=UUID(claim["work_id"]))
+    with pytest.raises(SourceStopped) as stopped:
+        prepare(catalog)
+    assert stopped.value.status_code == 409 and stopped.value.reason == "attempts_exhausted"
+    assert mark_stopped(catalog) == "attempts_exhausted"
+    assert translation_row(catalog)["status"] == "failed"
+
+
+def test_only_a_requested_row_of_a_stopped_source_is_failed(catalog):
+    claim = prepare(catalog)
+    assert mark_stopped(catalog) is None
+    fail(catalog, claim, "refused")
+    edit(catalog, "INSERT INTO track_lyrics_translations(track_id,status) VALUES (:id,'requested')", id=catalog[1][0])
+    assert mark_stopped(catalog) == "refused"
+    assert translation_row(catalog)["error"] == "refused"
+    # A changed source is new work, so the request stays open.
+    edit(catalog, "UPDATE track_lyrics_translations SET status='requested',error=NULL WHERE track_id=:id", id=catalog[1][0])
+    edit(catalog, "UPDATE track_lyrics SET lyric_plain='different source' WHERE track_id=:track", track=catalog[1][0])
+    assert mark_stopped(catalog) is None and translation_row(catalog)["status"] == "requested"
+
+
+def test_marks_reach_the_work_row_the_translation_and_the_cache(catalog):
+    edit(catalog, "UPDATE track_lyrics SET lyric_plain=:body WHERE track_id=:id", id=catalog[1][0], body="one\ntwo\nthree")
+    marked = [{"i": 0, "text_ko": "하나"}, {"i": 1, "text_ko": "둘", "cont": True}, {"i": 2, "text_ko": "셋", "cont": "yes"}]
+    claim = prepare(catalog)
+    assert submit(catalog, claim, marked)["status"] == "saved"
+    expected = [{"i": 0, "text_ko": "하나"}, {"i": 1, "text_ko": "둘", "cont": True}, {"i": 2, "text_ko": "셋"}]
+    assert translation_row(catalog)["segments"] == expected
+    assert prepare(catalog)["segments"] == expected
+    # A mark that is not exactly true is no mark when a completed result is compared.
+    assert submit(catalog, claim, marked)["status"] == "already_completed"
+    with Session(catalog[0]) as db:
+        view = LyricsService().get_normalized(db, spotify_track_id=catalog[2][0])
+        assert [s.text_ko for s in view.segments] == ["하나", "둘", "셋"]
+
+
+def test_clean_marks_drops_first_gap_neighbour_and_fifth_of_a_group():
+    texts = ["a", "b", "c", "d", "e", "", "f", "g", "h"]
+    source = [{"i": i, "text": t} for i, t in enumerate(texts)]
+    segments = [{"i": i, "text_ko": "x" if t else "", "cont": True} for i, t in enumerate(texts)]
+    assert [s["i"] for s in clean_marks(source, segments) if "cont" in s] == [1, 2, 3, 7, 8]
+    # A line before a gap may continue the line above it.
+    assert clean_marks(source[:6], segments[:3] + segments[3:6])[3].get("cont") is True

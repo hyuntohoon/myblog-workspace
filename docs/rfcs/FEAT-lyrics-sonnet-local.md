@@ -44,11 +44,13 @@ Lyrics and Genius-annotation translation runs on the owner's Windows PC with Cla
 | 1 | Subscription throttle or cooldown | claim released, attempt refunded, run ends, scan cursor and request priority restored |
 | 2 | `stop_reason: "refusal"`, even when the envelope says `is_error` | `refused`: terminal |
 | 3 | Non-empty prose with no `[` | `refused`: terminal (the store already treats it so) |
-| 4 | Empty or broken JSON, or an array that fails shape or alignment | `invalid_output`: existing two-attempt cap |
+| 4 | Empty or broken JSON, or an array that fails shape or alignment | `invalid_output`: existing two-attempt cap; pause after 5 in a row (configurable) |
 | 5 | Timeout | existing temporary-error backoff |
 | 5 | Unrecognised CLI error | temporary-error backoff; pause after 3 in a row |
 
 A refusal cannot be undone, so the worker also **pauses after 5 refusals in a row**. A refusal written inside a valid array passes validation; Step 0 decides what text check is needed. The guard is asked (`ensure_subscription_available()`) before any claim.
+
+A systematic format failure would work through the whole queue, so the worker also **pauses after 5 unusable outputs in a row** (owner, 2026-12-24; `worker_control.py invalid-pause N` changes the number). Only a usable output resets the count. The pause reason is `invalid_streak`; it claims nothing, so waiting sources use no attempt. `worker_control.py status` shows it and `enable` resumes.
 
 A manual request whose source is **stopped** is set to `failed` with the work row's `last_reason` as `error` (today it stays `requested` for ever). The store needs a distinct "stopped" signal: its 409 also means "busy", "not due yet", "slots full" and "manual edit kept", which must not be marked. Accepted limits: the viewer offers 재요청 on a failed row, and pressing it fails again without a model call; re-requesting an older translation that is then refused hides its old Korean text; a refused Genius annotation stays `pending`. Album demand for a refused track stays untranslated. Sources GPT already refused or exhausted stay stopped, because `translator_version` is unchanged (`chatgpt/*-v1` names the prompt and schema; the `model` column records the real model).
 
@@ -56,7 +58,7 @@ A manual request whose source is **stopped** is set to `failed` with the work ro
 
 - Each segment may carry `cont: true`: it continues the previous line's sentence. Lines stay 1:1 with their timestamps; nothing is merged.
 - The prompt asks for translation with the whole sentence in view, at most 4 lines in a group, and no mark when unsure.
-- A bad mark never fails a translation. Any `cont` that is not exactly `true` is dropped, both before `submit` compares with a completed result and in `attach_translation`. The worker also drops marks on the first line, on or next to an empty (gap) line, and beyond the fourth line of a group.
+- A bad mark never fails a translation. Any `cont` that is not exactly `true` is dropped, both before `submit` compares with a completed result and in `attach_translation`. The worker also drops marks on the first line, on an empty (gap) line or the line after one, and beyond the fourth line of a group.
 - Code that would reject or drop the field today: the output-format sentence that `argv()` in `claude_fallback_client.py` appends (`{i,text_ko}` only, which contradicts the mark instruction), `_shape` in `gpt_plan_client.py` (exact key set; the Claude client uses it), `_result` in `gpt_translation_store.py` (keeps `i`, `text_ko`), `attach_translation` in backend `lyrics_service.py` (copies `text_ko` only), and the `LyricsSegment` schema. `complete_work` in shared_db ignores extra keys, and `segments` is JSONB, so there is no DB migration. `argv()` and `_shape` also serve Genius annotations: `cont` is allowed for `kind == "lyrics"` only.
 - The mark instruction is appended after the existing lyrics prompt, whose wording the owner compared models on. `test_gpt_prompt_mirror.py` then stays green.
 - `translator_version` stays. A song translated before this keeps no marks and displays as it does now.

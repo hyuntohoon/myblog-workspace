@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Freeze a dedicated local runtime and install launchd DISABLED. No inference/login."""
+"""Freeze a dedicated local runtime on the Windows PC. No inference, no scheduling.
+
+The worker runs from this copy, so a change on main does nothing until this is rerun. It
+writes a Task Scheduler definition that is DISABLED and registers nothing: registering and
+enabling the task are separate owner-approved steps.
+
+    py -3.12 scripts\\install_gpt_translation_worker.py --backend <checkout> --shared <checkout>
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,81 +14,145 @@ import hashlib
 import json
 import logging
 import os
-import plistlib
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT))
-from scripts.gpt_plan_auth import DEFAULT_DIR, PrivateState
+sys.path.insert(0, str(ROOT))
+from scripts.local_state import DEFAULT_DIR, LocalState, is_link
 
 log = logging.getLogger(__name__)
-LABEL = 'com.myblog.gpt-translate-poller'
-FILES = ('gpt_plan_auth.py','gpt_plan_client.py','gpt_translation_store.py','gpt_queue_worker.py',
-         'gpt_worker_setup.py','lyrics_translate_poller.py','lyrics_demand_translate.py',
-         'automation_heartbeat.py','claude_fallback_client.py')
+TASK_NAME = 'MyBlog\\gpt-translate-poller'
+FILES = ('local_state.py', 'claude_client.py', 'gpt_translation_store.py', 'gpt_queue_worker.py',
+         'worker_control.py', 'automation_heartbeat.py')
+# Pins from the backend's Linux-built requirements.lock that have no Windows wheel.
+WINDOWS_PINS = {'greenlet': 'greenlet==3.2.4'}
+TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>MyBlog lyrics and annotation translation worker</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <TimeTrigger>
+      <Repetition>
+        <Interval>PT5M</Interval>
+      </Repetition>
+      <StartBoundary>2026-01-01T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <Enabled>false</Enabled>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{command}</Command>
+      <Arguments>{arguments}</Arguments>
+      <WorkingDirectory>{runtime}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+"""
+
+
+def venv_python(runtime, *, windowless=False):
+    if sys.platform == 'win32':
+        return runtime / '.venv' / 'Scripts' / ('pythonw.exe' if windowless else 'python.exe')
+    return runtime / '.venv' / 'bin' / 'python'
+
+
+def task_xml(runtime, state_directory):
+    """pythonw: no console window. Paths are quoted for the command line, then for XML."""
+    arguments = f'"{runtime / "scripts" / "gpt_queue_worker.py"}" --state-dir "{state_directory}"'
+    return TASK_XML.format(command=escape(str(venv_python(runtime, windowless=True))),
+                           arguments=escape(arguments), runtime=escape(str(runtime)))
+
+
+def requirements_text(lock):
+    """The backend lock without its private-Git package, plus boto3 for the SSM read."""
+    lines = []
+    for line in lock.splitlines():
+        if line.startswith('myblog-shared-db @ '):
+            continue
+        name = line.split('==')[0]
+        if sys.platform == 'win32' and name in WINDOWS_PINS:
+            line = WINDOWS_PINS[name]
+        lines.append(line)
+    return '\n'.join(lines) + '\nboto3==1.43.108\n'
 
 
 def revision(path):
-    return subprocess.check_output(['git','-C',str(path),'rev-parse','HEAD'],text=True).strip()
+    return subprocess.check_output(['git', '-C', str(path), 'rev-parse', 'HEAD'],
+                                   text=True, encoding='utf-8').strip()
 
 
-def install(state, backend, shared):
-    runtime=state.directory / 'runtime'
-    if runtime.is_symlink():
+def install(state, backend, shared, run=subprocess.run):
+    guard = shared / 'src' / 'myblog_shared_db' / 'llm' / 'subscription_guard.py'
+    if 'msvcrt' not in guard.read_text(encoding='utf-8'):
+        raise RuntimeError('myblog_shared_db checkout is too old: its subscription guard does not run on Windows')
+    runtime = state.directory / 'runtime'
+    if is_link(runtime):
         raise RuntimeError('Unsafe runtime path')
-    # Prevent mutation of a currently executing runtime or configured live scheduler.
-    with state.lock('worker.lock',blocking=False), state.lock('control.lock'):
+    # Prevent mutation of a currently executing or enabled runtime.
+    with state.lock('worker.lock', blocking=False), state.lock('control.lock'):
         if state.settings().get('enabled'):
-            raise RuntimeError('Pause the worker before reinstalling')
-        runtime.mkdir(mode=0o700,exist_ok=True)
-        (runtime/'scripts').mkdir(exist_ok=True)
+            raise RuntimeError('Stop the worker before reinstalling')
+        runtime.mkdir(mode=0o700, exist_ok=True)
+        for stale in ('scripts', 'myblog_backend', 'myblog_shared_db'):
+            if (runtime / stale).exists():
+                shutil.rmtree(runtime / stale)  # drop modules deleted upstream
+        (runtime / 'scripts').mkdir()
         for name in FILES:
-            shutil.copy2(ROOT/'scripts'/name,runtime/'scripts'/name)
-        for source,target in ((backend/'app',runtime/'myblog_backend'/'app'),
-                              (shared/'src',runtime/'myblog_shared_db'/'src')):
-            target.parent.mkdir(exist_ok=True)
-            shutil.copytree(source,target,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
-        # Local package at the same exact pin avoids independent private-Git authentication.
-        lock=(backend/'requirements.lock').read_text()
-        requirements=runtime/'requirements.lock'
-        requirements.write_text('\n'.join(line for line in lock.splitlines() if not line.startswith('myblog-shared-db @ '))+'\nboto3==1.43.108\n')
-        if not (runtime/'.venv/bin/python').exists():
-            subprocess.run([sys.executable,'-m','venv',str(runtime/'.venv')],check=True)
-        python=str(runtime/'.venv/bin/python')
-        subprocess.run([python,'-m','pip','install','-r',str(requirements),str(shared)],check=True)
-        manifest={'workspace':revision(ROOT),'backend':revision(backend),'shared':revision(shared),'enabled':False,
-                  'script_sha256':{name:hashlib.sha256((runtime/'scripts'/name).read_bytes()).hexdigest() for name in FILES}}
-        (runtime/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
-        raw=(ROOT/'scripts'/f'{LABEL}.plist').read_text().replace('__RUNTIME__',str(runtime)).replace('__STATE__',str(state.directory))
-        plist=plistlib.loads(raw.encode())
-        plist['ProgramArguments']+=['--state-dir',str(state.directory)]
-        plist['EnvironmentVariables']={'HOME':str(Path.home()),'PATH':'/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'}
-        agents=Path.home()/'Library/LaunchAgents';agents.mkdir(parents=True,exist_ok=True)
-        path=agents/f'{LABEL}.plist'
-        domain=f'gui/{os.getuid()}'
-        subprocess.run(['launchctl','disable',f'{domain}/{LABEL}'],check=True)
-        subprocess.run(['launchctl','bootout',domain,str(path)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        with path.open('wb') as handle:
-            plistlib.dump(plist,handle)
-        path.chmod(0o600)
-        settings=state.settings();settings.update(enabled=False);state.write('settings.json',settings)
+            shutil.copy2(ROOT / 'scripts' / name, runtime / 'scripts' / name)
+        for source, target in ((backend / 'app', runtime / 'myblog_backend' / 'app'),
+                               (shared / 'src', runtime / 'myblog_shared_db' / 'src')):
+            shutil.copytree(source, target, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        requirements = runtime / 'requirements.lock'
+        requirements.write_text(requirements_text((backend / 'requirements.lock').read_text(encoding='utf-8')),
+                                encoding='utf-8')
+        python = venv_python(runtime)
+        if not python.exists():
+            run([sys.executable, '-m', 'venv', str(runtime / '.venv')], check=True)
+        # The shared package is installed from the same checkout, so no private-Git sign-in.
+        run([str(python), '-m', 'pip', 'install', '-r', str(requirements), str(shared)], check=True,
+            env={**os.environ, 'PYTHONUTF8': '1'})
+        manifest = {'workspace': revision(ROOT), 'backend': revision(backend), 'shared': revision(shared),
+                    'script_sha256': {name: hashlib.sha256((runtime / 'scripts' / name).read_bytes()).hexdigest()
+                                      for name in FILES}}
+        (runtime / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+        # schtasks reads UTF-16.
+        (runtime / 'task.xml').write_text(task_xml(runtime, state.directory), encoding='utf-16')
+        state.write('settings.json', {**state.settings(), 'enabled': False})
     return runtime
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--state-dir',type=Path,default=DEFAULT_DIR)
-    parser.add_argument('--backend',type=Path,default=ROOT/'myblog_backend')
-    parser.add_argument('--shared',type=Path,default=ROOT/'myblog_shared_db')
-    args=parser.parse_args(argv)
-    runtime=install(PrivateState(args.state_dir),args.backend.resolve(),args.shared.resolve())
-    log.warning('GPT runtime installed disabled: %s',runtime)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--state-dir', type=Path, default=DEFAULT_DIR)
+    parser.add_argument('--backend', type=Path, default=ROOT / 'myblog_backend')
+    parser.add_argument('--shared', type=Path, default=ROOT / 'myblog_shared_db')
+    args = parser.parse_args(argv)
+    runtime = install(LocalState(args.state_dir), args.backend.resolve(), args.shared.resolve())
+    log.warning('Translation runtime installed, worker disabled: %s', runtime)
+    log.warning('No task was registered. To register it (disabled): schtasks /Create /TN "%s" /XML "%s"',
+                TASK_NAME, runtime / 'task.xml')
     return 0
 
 
-if __name__=='__main__':
-    logging.basicConfig(level=logging.INFO,format='%(message)s')
+if __name__ == '__main__':
+    logging.basicConfig(level=logging.INFO, format='%(message)s')
     raise SystemExit(main())
