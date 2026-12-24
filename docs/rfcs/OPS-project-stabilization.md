@@ -248,13 +248,15 @@ idle loop**. The 10 s interval is unchanged everywhere.
   Spotify track id, so the page still reads `GET /v1/me/player` and adopts only a change. A read
   that agrees with the session is repeated at +0.6 s, +1.5 s and +3 s, then stops. A newer signal
   replaces the reads of the one before. No read is made within 2 s of a local command, whose own
-  signal could otherwise bring back the state the press just left. A phone is not visible to
-  Windows, and a seek raises no signal; the 10 s watch still covers both.
+  signal could otherwise bring back the state the press just left, nor in the last 12 s of a queue
+  row (Spotify's longest crossfade): the boundary check reads there, so the finished row is still
+  removed. A phone is not visible to Windows, and a seek raises no signal; the 10 s watch still
+  covers both.
 - *The mini window is a third watching surface.* It had its own loop since `FEAT-mini-player`
   that this record did not list: a read every 5 s whenever nothing was playing, with no pause limit
   and no stop on a 429. It now uses the shared watch with `whileIdle`: 10 s while playing, 5 s while
   paused or idle with no 5-minute limit, and one read a minute after a stop (401/403/429 or three
-  failures) until Spotify answers.
+  failures) until Spotify answers. A mini window that is a mirror tab asks the owner tab instead.
 - *Rejected.* A fixed 2–3 s interval (3–5 times the requests, and a single 429 stops the watch), a
   faster interval after a change (the first skip waits as long as before), and showing Windows' own
   title directly (no track id for lyrics, likes or the catalog).
