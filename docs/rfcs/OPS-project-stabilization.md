@@ -256,7 +256,8 @@ idle loop**. The 10 s interval is unchanged everywhere.
   that this record did not list: a read every 5 s whenever nothing was playing, with no pause limit
   and no stop on a 429. It now uses the shared watch with `whileIdle`: 10 s while playing, 5 s while
   paused or idle with no 5-minute limit, and one read a minute after a stop (401/403/429 or three
-  failures) until Spotify answers. A mini window that is a mirror tab asks the owner tab instead.
+  failures) until Spotify answers. A mini window that is a mirror tab asks the owner tab
+  instead, every 5 s, and the once-a-minute limit does not apply there.
 - *Rejected.* A fixed 2–3 s interval (3–5 times the requests, and a single 429 stops the watch), a
   faster interval after a change (the first skip waits as long as before), and showing Windows' own
   title directly (no track id for lyrics, likes or the catalog).
