@@ -133,6 +133,10 @@ Items with no remaining implementation, kept visible because dropping them would
 
 > Scope-ready drafts/deferred work. Each still needs an owner go (+ RFC accept where draft) before promotion to Active.
 
+- **CHORE-agent-quality-audit** — **draft; registered by the owner 2026-12-24.** Parallel read-only agents look for bugs, hard-to-read screens and UI/UX problems in the live product, starting with what the 2026-10-16 audit skipped (owner screens, playback and lyrics, `/write`, `/admin`, the mini player). A second agent tries to refute each finding, then the owner picks what to fix. Nothing has run yet; next is owner acceptance, then Step 1.
+  <!-- rfc: docs/rfcs/CHORE-agent-quality-audit.md | status: draft -->
+  → `docs/rfcs/CHORE-agent-quality-audit.md`.
+
 - **FEAT-durable-job-status** (**backlogged 2026-09-02; needs owner go + an RFC**) — a durable,
   readable status for the async jobs a user can start from the UI: the Spotify album sync
   (`POST /api/music/sync-requests`) and the Release Radar's Spotify follow import
