@@ -106,3 +106,26 @@ Each has a recommendation that is adopted unless the owner says otherwise.
 | Date | Decision | Step |
 |------|----------|------|
 | 2026-12-24 | Owner asked to register an agent-run investigation of bugs, readability and UI/UX problems. | — |
+| 2026-12-24 | Owner asked to start the investigation, then to fix confirmed problems and deploy them. Steps 1–3 therefore overlap, instead of one step per session. The Status line is unchanged; promoting it is the owner's call. | 1–3 |
+| 2026-12-25 | Next on the last queued song pauses the music and clears the bar (recommendation adopted). | 3 |
+
+## Progress
+
+Public summary only. Unfixed bugs are not described here in a way that shows how to trigger them.
+
+| Area | Shipped | Production check |
+|---|---|---|
+| Backend | #194, #195 | Comment on each PR |
+| Worker | #127, #128 | #128: 0 timeouts in 242 runs over 9.6 h; 11 in 260 runs over the same time before it |
+| Front | #521, #522, #523 | Comment on each PR |
+| Workspace | #1179, #1180 | #1180 takes effect at the next local poller install |
+
+Not covered so far: real Spotify devices (moving sound to a phone, waking from sleep), the real sign-in round trip, saving a post or rating on production, and signed-in screens in the dark theme or at phone width.
+
+### Waiting for an owner decision
+
+1. Design choices A–G (release calendar order, smallest text size, genre page scrolling, genre to album links, search order, who writes the site, plain wording), shown as private mockups.
+2. Last.fm: its API now refuses the sync unless the account is Pro. Pay, or remove the integration.
+3. Clearing the worker dead-letter queue. Its messages come from the timeouts fixed in worker #128; its alarm stays on until they are gone.
+4. Repairing data written before the fixes: artists marked as not found during MusicBrainz outages, and albums stored with only their first 50 tracks.
+5. Tracked releases below the popularity floor (see `plan.md`, DATA-tracked-release-day-ingest).
