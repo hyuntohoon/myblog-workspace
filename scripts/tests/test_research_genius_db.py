@@ -128,3 +128,26 @@ def test_gate_holds_then_claims_then_renders(conn):
         # round trip through GENIUS_FACTS_SQL, not just exist in the schema.
         assert "### 매칭 근거" in block
         assert "https://genius.com/gate-test" in block
+
+
+def test_a_failing_request_does_not_block_newer_ones(conn):
+    bad, good = str(uuid.uuid4()), str(uuid.uuid4())
+    with conn.cursor() as cur:
+        for album, hours in ((bad, 3), (good, 2)):
+            cur.execute(
+                "INSERT INTO albums (id, spotify_id, title) VALUES (%s, %s, 'Queue Test')",
+                (album, f"queue_test_{uuid.uuid4()}"),
+            )
+            cur.execute(
+                "INSERT INTO album_research (album_id, prompt_version, status, requested_at)"
+                " VALUES (%s, 'db-test', 'queued', now() - make_interval(hours => %s))",
+                (album, hours),
+            )
+        _drain_claims(cur, stop_at=bad)
+        cur.execute(
+            "UPDATE album_research SET status = 'failed', finished_at = now() WHERE album_id = %s",
+            (bad,),
+        )
+        claimed = _drain_claims(cur, stop_at=good)
+        assert good in claimed
+        assert bad not in claimed, "a run that just failed must wait before its next try"

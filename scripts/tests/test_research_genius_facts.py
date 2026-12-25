@@ -58,6 +58,13 @@ def test_claim_gate_waits_on_missing_genius_rows_with_partial_escape():
     assert "match_status" not in gate, "readiness must not require matched — not_found is attempted"
 
 
+def test_a_failed_run_waits_and_goes_behind_new_requests():
+    sql = rp.CLAIM_SQL
+    failed = sql[sql.index("ar.status = 'failed'"):sql.index("ar.status = 'running'")]
+    assert rp.FAILED_RETRY_AFTER in failed, "a failing request is claimed again at once"
+    assert "ORDER BY (ar.status = 'failed'), ar.requested_at" in sql
+
+
 def test_pending_sql_mirrors_the_gate_within_the_wait_window():
     sql = rp.GENIUS_PENDING_SQL
     assert "track_genius_songs" in sql
