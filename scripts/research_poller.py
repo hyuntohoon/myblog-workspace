@@ -93,6 +93,7 @@ PROMPT_FILE = "album_research_v2.md"   # vendored copy of docs/editorial/album-r
 CLAUDE_MODEL = "opus"                  # bench winner = opus 4.8
 CLAUDE_TIMEOUT_S = 900                 # a run is 3-8 min; 15-min hard ceiling
 STALE_RUNNING = "20 minutes"          # crash-recovery re-claim window (a run is <=~10 min)
+FAILED_RETRY_AFTER = "1 hour"          # a failed run is retried, but not back to back (each try spends plan usage)
 DEFAULT_INTERVAL_S = 120              # poll cadence when no row is waiting
 DEFAULT_INTER_RUN_SLEEP_S = 30       # serial spacing between runs (rate-limit guard)
 
@@ -598,7 +599,8 @@ CLAIM_SQL = f"""
 UPDATE album_research SET status = 'running', started_at = now()
 WHERE id = (
     SELECT ar.id FROM album_research ar
-    WHERE (ar.status IN ('queued', 'failed')
+    WHERE (ar.status = 'queued'
+       OR (ar.status = 'failed' AND COALESCE(ar.finished_at, ar.requested_at) < now() - INTERVAL '{FAILED_RETRY_AFTER}')
        OR (ar.status = 'running' AND ar.started_at < now() - INTERVAL '{STALE_RUNNING}'))
       AND (
         ar.requested_at < now() - INTERVAL '{GENIUS_WAIT_MAX}'
@@ -608,7 +610,8 @@ WHERE id = (
             WHERE t.album_id = ar.album_id AND g.track_id IS NULL
         )
       )
-    ORDER BY ar.requested_at
+    -- A row that fails every time must not keep newer requests waiting.
+    ORDER BY (ar.status = 'failed'), ar.requested_at
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
