@@ -112,6 +112,8 @@ Each has a recommendation that is adopted unless the owner says otherwise.
 | 2026-12-26 | Owner asked to shorten or remove unneeded wording on every screen, and to see the changed wording before it ships. | 3 |
 | 2026-12-26 | Owner approved the whole wording proposal, and with it two removals: the Pocket tray design panel (the tray keeps its default look) and the Spotify tab in the member dashboard (Settings has the same controls). The privacy notice is excluded: the owner reads its full text first. | 3 |
 | 2026-12-27 | Owner read the full text of the corrected privacy notice and approved it as written. Announced 2026-12-27, effective 2027-01-03 (front #531). | 3 |
+| 2026-12-27 | Owner approved the mock-up for one page width (1160px, front #532) and for choosing the English and Korean lyric fonts separately (front #533). | 3 |
+| 2026-12-27 | Owner asked for a review of the functional code inside every page. Four agents read the writer, member, public and player pages; confirmed bugs were fixed in front #534 to #538 and backend #197. | 1, 3 |
 
 ## Progress
 
@@ -119,12 +121,14 @@ Public summary only. Unfixed bugs are not described here in a way that shows how
 
 | Area | Shipped | Production check |
 |---|---|---|
-| Backend | #194, #195, #196 | Comment on each PR |
+| Backend | #194, #195, #196, #197 | Comment on each PR |
 | Worker | #127, #128 | #128: 0 timeouts in 242 runs over 9.6 h; 11 in 260 runs over the same time before it |
-| Front | #521 to #531 | Comment on each PR |
+| Front | #521 to #538 | Comment on each PR (#536 shipped with the #537 deploy) |
 | Workspace | #1179, #1180, #1182 | #1180 takes effect at the next local poller install |
 
 Not covered so far: real Spotify devices (moving sound to a phone, waking from sleep), the real sign-in round trip, saving a post or rating on production, and signed-in screens in the dark theme or at phone width.
+
+Page code review of 2026-12-27, seen but not proven, so not changed: cancelling a social login may send the reader back to the login page again, and Enter during Korean input may search twice from the header.
 
 ### Waiting for an owner decision
 
