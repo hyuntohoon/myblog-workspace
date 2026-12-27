@@ -111,6 +111,7 @@ Each has a recommendation that is adopted unless the owner says otherwise.
 | 2026-12-26 | Owner chose every recommended design: A1 calendar starts at today, B1 small text up, C1 genre outline scrolls with the page, D1 albums in a genre, E1 four artists first in search, F2 name and one-line introduction, G1 plain words. | 3 |
 | 2026-12-26 | Owner asked to shorten or remove unneeded wording on every screen, and to see the changed wording before it ships. | 3 |
 | 2026-12-26 | Owner approved the whole wording proposal, and with it two removals: the Pocket tray design panel (the tray keeps its default look) and the Spotify tab in the member dashboard (Settings has the same controls). The privacy notice is excluded: the owner reads its full text first. | 3 |
+| 2026-12-27 | Owner read the full text of the corrected privacy notice and approved it as written. Announced 2026-12-27, effective 2027-01-03 (front #531). | 3 |
 
 ## Progress
 
@@ -120,16 +121,15 @@ Public summary only. Unfixed bugs are not described here in a way that shows how
 |---|---|---|
 | Backend | #194, #195, #196 | Comment on each PR |
 | Worker | #127, #128 | #128: 0 timeouts in 242 runs over 9.6 h; 11 in 260 runs over the same time before it |
-| Front | #521 to #530 | Comment on each PR |
+| Front | #521 to #531 | Comment on each PR |
 | Workspace | #1179, #1180, #1182 | #1180 takes effect at the next local poller install |
 
 Not covered so far: real Spotify devices (moving sound to a phone, waking from sleep), the real sign-in round trip, saving a post or rating on production, and signed-in screens in the dark theme or at phone width.
 
 ### Waiting for an owner decision
 
-1. The updated privacy notice: the owner reads the full text before it goes live.
-2. Design F2 needs the public display name and the one-line introduction.
-3. Last.fm: its API now refuses the sync unless the account is Pro. Pay, or remove the integration.
-4. Clearing the worker dead-letter queue. Its messages come from the timeouts fixed in worker #128; its alarm stays on until they are gone.
-5. Repairing data written before the fixes: artists marked as not found during MusicBrainz outages, and albums stored with only their first 50 tracks.
-6. Tracked releases below the popularity floor (see `plan.md`, DATA-tracked-release-day-ingest).
+1. Design F2 needs the public display name and the one-line introduction.
+2. Last.fm: its API now refuses the sync unless the account is Pro. Pay, or remove the integration.
+3. Clearing the worker dead-letter queue. Its messages come from the timeouts fixed in worker #128; its alarm stays on until they are gone.
+4. Repairing data written before the fixes: artists marked as not found during MusicBrainz outages, and albums stored with only their first 50 tracks.
+5. Tracked releases below the popularity floor (see `plan.md`, DATA-tracked-release-day-ingest).
