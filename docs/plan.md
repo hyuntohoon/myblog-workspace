@@ -133,7 +133,7 @@ Items with no remaining implementation, kept visible because dropping them would
 
 > Scope-ready drafts/deferred work. Each still needs an owner go (+ RFC accept where draft) before promotion to Active.
 
-- **CHORE-agent-quality-audit** — **draft; registered by the owner 2026-12-24; status promotion is the owner's.** Parallel agents looked for bugs, hard-to-read screens and UI/UX problems, and a second agent tried to refute the bug claims. The owner asked on 2026-12-24/25 to investigate, fix and deploy, so fixes shipped alongside the investigation. Shipped: backend #194, #195, #196; worker #127, #128; front #521 to #531; ws #1179, #1180, #1182 (what each fixed is in its PR; #1180 takes effect at the next local poller install). Owner-approved designs A to E and G and the approved wording are in those PRs. Waiting for the owner: the name and introduction for design F2, and the decisions listed in the RFC.
+- **CHORE-agent-quality-audit** — **draft; registered by the owner 2026-12-24; status promotion is the owner's.** Parallel agents looked for bugs, hard-to-read screens and UI/UX problems, and a second agent tried to refute the bug claims. The owner asked on 2026-12-24/25 to investigate, fix and deploy, so fixes shipped alongside the investigation. Shipped: backend #194 to #197; worker #127, #128; front #521 to #538; ws #1179, #1180, #1182 (what each fixed is in its PR; #1180 takes effect at the next local poller install). Owner-approved designs A to E and G and the approved wording are in those PRs. Waiting for the owner: the name and introduction for design F2, and the decisions listed in the RFC.
   <!-- rfc: docs/rfcs/CHORE-agent-quality-audit.md | status: draft -->
   → `docs/rfcs/CHORE-agent-quality-audit.md`.
 
