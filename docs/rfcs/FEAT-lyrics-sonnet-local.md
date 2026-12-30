@@ -175,7 +175,7 @@ One attempt per item, `claude -p` with `claude-sonnet-5-6` on the owner's Window
 - **Access.** The owner issued the access key for `myblog-translate-pc` and saved it on the PC.
 - **Install.** Runtime from workspace `1317822`, backend `4d34dc1`, shared_db `8cae895`, under `%USERPROFILE%\.local\share\myblog-translate\runtime`.
 - **Smoke.** One album-demand track was saved and published (`claude-sonnet-5-6`, 56 lines, one `cont` mark). The session did not check the viewer or how a `failed` request looks.
-- **Schedule.** Task `MyBlog\gpt-translate-poller` registered and enabled, every 5 minutes, no daily cap. The first scheduled run (21:55 KST) saved items without help, 11 in its first two and a half minutes.
+- **Schedule.** Task `MyBlog\gpt-translate-poller` registered and enabled, every 5 minutes, no daily cap. The first scheduled run (21:55 KST) saved items without help, and its heartbeat row showed `engine: claude`, `running: saved 17` at 21:59 KST.
 - **Order.** Step 3 had not been merged at cutover.
 
 **Stop** (the call in progress finishes; saved translations stay):
