@@ -3,6 +3,9 @@
 - **Status**: draft
 - **Owner**: site owner
 - **Created**: 2026-10-05
+- **Executor replaced**: [FEAT-lyrics-sonnet-local](FEAT-lyrics-sonnet-local.md) (accepted 2026-12-24) replaces the GPT worker,
+  its sign-in and setup page, the Claude fallback and launchd. The queue, schema and viewer stay. The sections below record
+  the retired executor; the current contract is [lyrics-chat](../contracts/lyrics-chat.md).
 - **Plan row**: docs/plan.md → FEAT-lyrics-chat
 - **Execution**: single-PR cutover (code + docs); activation follows the delivery gates below. This record does not promote lifecycle status.
 

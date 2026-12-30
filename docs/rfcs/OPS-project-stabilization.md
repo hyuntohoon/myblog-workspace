@@ -238,6 +238,30 @@ open together still read once per interval. Cost: ≈ 6 reads a minute per visib
 showing a song, against the viewer's ≈ 6 before only while it was open; the device run measured
 0 429s at that rate for the viewer (Step 2A record, 2026-10-06).
 
+*Desktop signal and the mini window (owner decision 2026-12-24).* The owner asked for faster
+detection of the current song. Offered: a signal from Windows in the Buckit Mini desktop app, a
+faster interval, or no change. Owner chose **the signal, together with a fix for the mini window's
+idle loop**. The 10 s interval is unchanged everywhere.
+
+- *New permitted trigger.* The desktop app dispatches `buckit:media-changed` when Windows reports
+  that the Spotify app on that PC changed track or play state. It has no payload: Windows knows no
+  Spotify track id, so the page still reads `GET /v1/me/player` and adopts only a change. A read
+  that agrees with the session is repeated at +0.6 s, +1.5 s and +3 s, then stops. A newer signal
+  replaces the reads of the one before. No read is made within 2 s of a local command, whose own
+  signal could otherwise bring back the state the press just left, nor in the last 12 s of a queue
+  row (Spotify's longest crossfade): the boundary check reads there, so the finished row is still
+  removed. A phone is not visible to Windows, and a seek raises no signal; the 10 s watch still
+  covers both.
+- *The mini window is a third watching surface.* It had its own loop since `FEAT-mini-player`
+  that this record did not list: a read every 5 s whenever nothing was playing, with no pause limit
+  and no stop on a 429. It now uses the shared watch with `whileIdle`: 10 s while playing, 5 s while
+  paused or idle with no 5-minute limit, and one read a minute after a stop (401/403/429 or three
+  failures) until Spotify answers. A mini window that is a mirror tab asks the owner tab
+  instead, every 5 s, and the once-a-minute limit does not apply there.
+- *Rejected.* A fixed 2–3 s interval (3–5 times the requests, and a single 429 stops the watch), a
+  faster interval after a change (the first skip waits as long as before), and showing Windows' own
+  title directly (no track id for lyrics, likes or the catalog).
+
 ### Other stabilization findings
 
 1. **Progress documents disagree — partly resolved 2026-09-30.** Workspace #1013 corrected the
@@ -1362,3 +1386,4 @@ content.
 | 2026-10-18 | Owner approved, in-session, activating the held Step 2C work at the 2026-10-01 scope (24 h refresh, back-catalogue at popularity ≥ 20), plus worker INFO logs. Shipped as worker #124 and #125, deployed 08:18Z. Observed in production: refresh reachable with no new follow, back-catalogue ingest resolving jobs (387 → 425 follow jobs resolved). The actual 24 h interval is still to be observed. Open for the owner: the catalog-cap timing (~6 weeks) and a Michael Korstick exclusion. Record under Step 2C. | 2C |
 | 2026-10-19 | Step 2C actual interval observed read-only: the refresh re-enqueued itself at 08:39Z, 24 h after the previous pass with no new follow, and completed (47 pages, 0 deferred). Back-catalogue drained (863 follow jobs resolved, 0 `album_not_in_catalog`). **Step 2C closed.** Catalog-cap timing and the Korstick exclusion stay open for the owner. | 2C |
 | 2026-10-20 | Lambda account concurrency read back as 1000 — the 2A quota item closes. Owner chose to close 2A Exit only after a phone and member session (checklist P1–P6 under Step 2A), and for item 4 a phone test first (P3). | 2A |
+| 2026-12-24 | Owner chose the desktop signal plus the mini window's idle-loop fix; finding E amended (new trigger, third watching surface). No interval changed. | 2A |
