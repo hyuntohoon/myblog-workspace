@@ -168,6 +168,17 @@ One attempt per item, `claude -p` with `claude-sonnet-5-6` on the owner's Window
 
 ---
 
+## Step 3 results (2026-12-30, after the cutover)
+
+- **Merged and deployed**, in contract order: backend [#193](https://github.com/hyuntohoon/myblog_backend/pull/193) `14d2767`, workspace [#1176](https://github.com/hyuntohoon/myblog-workspace/pull/1176) `fee9a56`, front [#519](https://github.com/hyuntohoon/myblog_front/pull/519) `24bb4c0`. The catalog has the `windows` location; the job key is unchanged.
+- **Before merge:** required checks green in all three; backend tests 1247 passed, front 2014 passed; `reviewer` found nothing blocking; real-browser check of a local build at 1440 and 390 px.
+- **Production, signed out:** `/api/db/ping` and three public reads 200, `/api/admin/automation` and three other protected reads 401.
+- **Production, owner signed in (2026-12-31):** `/admin/automation` shows the `내 Windows PC` group, the Task Scheduler row and the pause button.
+- **Not run yet:** `scripts/smoke.sh prod` (needs the test user's password, which only the owner handles), so this step is not Done.
+- **The page shows the Mac's heartbeat, not the PC's.** At that check the `gpt-translate-poller` row was one minute old with `engine: gpt`, `enabled: false`, `plan_sign_in_required`: the Mac job had written last. The Windows row still read "recent" from it. The PC worker was checked on the PC instead: the task's last run (01:00 KST) returned 0 and its log showed `claude_cooldown` after a subscription throttle at 00:45. Until the Mac job is booted out, the page cannot be trusted for the PC's health.
+
+---
+
 ## Step 4 results (2026-12-30)
 
 - **Mac worker (deviation from 4.1, owner-approved).** The owner could not use the Mac, so the launchd job was **not** disabled or booted out. It was still beating, reported `enabled: false` with `pause_reason: plan_sign_in_required`, and held no live lease (every `running` row had expired). It claims nothing unless someone re-enables it on the Mac.
