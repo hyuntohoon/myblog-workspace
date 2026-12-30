@@ -168,6 +168,26 @@ One attempt per item, `claude -p` with `claude-sonnet-5-6` on the owner's Window
 
 ---
 
+## Step 4 results (2026-12-30)
+
+- **Mac worker (deviation from 4.1, owner-approved).** The owner could not use the Mac, so the launchd job was **not** disabled or booted out. It was still beating, reported `enabled: false` with `pause_reason: plan_sign_in_required`, and held no live lease (every `running` row had expired). It claims nothing unless someone re-enables it on the Mac.
+- **Shared heartbeat row.** While the Mac is on, both workers write `gpt-translate-poller`, last writer wins. Read `details.engine`: `claude` is the PC. A recent beat alone does not show the PC is working. When the Mac is reachable, run `launchctl disable` and `launchctl bootout` for `gui/$(id -u)/com.myblog.gpt-translate-poller`.
+- **Access.** The owner issued the access key for `myblog-translate-pc` and saved it on the PC.
+- **Install.** Runtime from workspace `1317822`, backend `4d34dc1`, shared_db `8cae895`, under `%USERPROFILE%\.local\share\myblog-translate\runtime`.
+- **Smoke.** One album-demand track was saved and published (`claude-sonnet-5-6`, 56 lines, one `cont` mark). The session did not check the viewer or how a `failed` request looks.
+- **Schedule.** Task `MyBlog\gpt-translate-poller` registered and enabled, every 5 minutes, no daily cap. The first scheduled run (21:55 KST) saved items without help, and its heartbeat row showed `engine: claude`, `running: saved 17` at 21:59 KST.
+- **Order.** Step 3 had not been merged at cutover.
+
+**Stop** (the call in progress finishes; saved translations stay):
+
+```powershell
+& "$env:USERPROFILE\.local\share\myblog-translate\runtime\.venv\Scripts\python.exe" "$env:USERPROFILE\.local\share\myblog-translate\runtime\scripts\worker_control.py" stop
+```
+
+The same script's `status` shows the state and `enable` resumes. To stop the schedule too: `Disable-ScheduledTask -TaskPath '\MyBlog\' -TaskName 'gpt-translate-poller'`.
+
+---
+
 ## Open questions
 
 Each has a recommendation that is adopted unless the owner says otherwise.
@@ -187,3 +207,4 @@ Each has a recommendation that is adopted unless the owner says otherwise.
 | 2026-12-23 | Lyric mockup approved, with sentence grouping | 2, 5 |
 | 2026-12-23 | No daily cap for now; first see that it works | 2 |
 | 2026-12-23 | Sentence grouping goes into the web lyrics viewer too | 5 |
+| 2026-12-30 | Cut over without access to the Mac: its worker is off but its launchd job stays loaded | 4 |
