@@ -84,7 +84,9 @@ A lyrics segment may carry `cont: true`: it continues the previous line's senten
 Lines stay 1:1 with their timestamps. Any other value is dropped, and so are marks
 on the first line, on an empty line or the line after one, and beyond the fourth
 line of a group. A bad mark never fails a translation. Annotations have no marks.
-The backend does not serve `cont` until RFC Step 5.
+`GET /api/lyrics/{id}` serves the mark as `segments[].cont` under the same rule as
+`text_ko` (finished and current translation only). The mini player shows a marked
+sentence together.
 
 ## State and isolation
 
