@@ -1,7 +1,7 @@
 # Playback player redesign: design record
 
-**Status: design stage. Nothing here is approved for implementation.** Development starts only after the
-owner approves a mockup.
+**Status: design 3 approved for development (2026-12-31); not started.** The implementation plan is
+[../../rfcs/FEAT-playback-player-redesign.md](../../rfcs/FEAT-playback-player-redesign.md). The bucket shelf is not approved.
 
 Recorded 2026-12-31. Everything needed to pick the work up again is in this folder; no new research
 should be required unless Spotify, Apple Music or the current player has changed since that date.
@@ -15,20 +15,22 @@ Owner decisions so far, in order:
 1. For the bar that appears when a playing song is detected, the small bar (option A) was picked.
 2. Two full player designs in buckit's own look were requested: one built like Spotify, one like Apple Music.
 3. **Base the player on Apple Music, and also take the Spotify mobile open player into account.** The
-   result is **design 3**, the current candidate. The owner has not reviewed it yet.
+   result is **design 3**.
+4. Develop design 3 as mocked (2026-12-31). Keep the existing full-screen lyrics viewer; the lyrics inside
+   the player get an expand button that opens it.
 
 Open decisions:
 
 | # | Question | Recommendation on record |
 |---|---|---|
-| 1 | Approve design 3, or change it? | — |
+| 1 | Approve design 3, or change it? | **Approved** (2026-12-31) |
 | 2 | Bucket shelf on desktop: side by side with the page, or over it? | Side by side (both ends of a drag stay visible) |
 | 3 | How far to take Apple Music's design: small, medium or full? | Medium, desktop shelf first ([bucket-shelf.md](bucket-shelf.md)) |
 | 4 | Reverse "the pocket is never a sidebar" (FEAT-pocket-buckit D6)? Medium scope requires it. | Yes, only if buckets open in place and show covers |
 | 5 | Show the shelf to signed-out visitors? | No |
 | 6 | The floating bar in designs 2 and 3 contradicts the earlier flat-bar decision (FEAT-desktop-playback-bar). Which wins? | Not decided |
 
-## Design 3 (current candidate)
+## Design 3 (approved)
 
 Contact sheet: [screenshots/design3-apple-base.png](screenshots/design3-apple-base.png). Clickable copy:
 [mockups/design3-apple-base/D3Mini.html](mockups/design3-apple-base/D3Mini.html).
@@ -44,6 +46,7 @@ Contact sheet: [screenshots/design3-apple-base.png](screenshots/design3-apple-ba
 - Controls are anchored from the bottom, so a short visible viewport only shrinks the cover. It has to
   work at 390×664 (Safari with its toolbars), not only 390×844.
 - Volume shows only when the device can change it (hidden on iPhone).
+- The lyrics view has an expand button (to the existing full-screen viewer) next to the translation toggle.
 - In the lyrics and queue views there is no rating card and the page does not scroll; the list takes the
   space. Drag to close starts only from the grab handle (or from the cover view at scroll top).
   Reordering starts only on the row handle. Every queue row has a remove button. "Play all" stays.
