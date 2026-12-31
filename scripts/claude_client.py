@@ -141,10 +141,20 @@ def _segment_fault(segment) -> str:
         return 'segment_not_object'
     keys = set(segment) - {'cont'}
     if keys != {'i', 'text_ko'}:
-        return 'segment_key_missing' if {'i', 'text_ko'} - keys else 'segment_key_extra'
+        if not {'i', 'text_ko'} - keys:
+            return 'segment_key_extra'
+        return 'segment_key_missing' + (' has_text_key' if 'text' in keys else '')
     if type(segment['i']) is not int or segment['i'] < 0 or not isinstance(segment['text_ko'], str):
         return 'segment_type'
     return ''
+
+
+def _korean_under_source_key(segment) -> bool:
+    """An annotation is one segment sent as ``{i, text}``, and the model sometimes answers
+    under ``text`` despite the prompt. Korean there is the translation; an echoed English
+    source has no Hangul and stays unusable."""
+    return (isinstance(segment, dict) and set(segment) - {'cont'} == {'i', 'text'}
+            and isinstance(segment['text'], str) and re.search('[가-힣]', segment['text']) is not None)
 
 
 def shape(value, kind):
@@ -156,6 +166,8 @@ def shape(value, kind):
         raise unusable(f'array_length={len(value)}')
     out = []
     for segment in value:
+        if kind == 'genius' and _korean_under_source_key(segment):
+            segment = {'i': segment['i'], 'text_ko': segment['text']}
         fault = _segment_fault(segment)
         if fault:
             raise unusable(fault)
