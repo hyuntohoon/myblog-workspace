@@ -2,6 +2,8 @@
 
 Source of truth: Terraform state in **S3** (`myblog-terraform-state-338183196042`, key `infra/terraform.tfstate`, region `ap-northeast-2`, versioned + AES256 + public-access-blocked) — migrated 2026-06-06 (STAB-6 Step 5). **S3-only, no DynamoDB state lock** (owner decision: single-author, no auto-apply → lock value low; `claude_aws_manager` also lacks `dynamodb:CreateTable`). The old local `infra/terraform.tfstate` is now a stale backup. The values below are a human-readable mirror; if they disagree with `terraform show`, Terraform wins. Refresh this file after any `terraform apply` that adds, replaces, or renames a resource.
 
+**DNS (`dns.tf`):** the registrar (Namecheap) points at the Route53 zone `ratemymusic.blog`, which delegates `www` to the separate `www.ratemymusic.blog` zone. The `www` zone holds the site's A/AAAA, mail (MX/SPF) and certificate records and is **not** Terraform-managed. The bare domain 301-redirects to `www`.
+
 **Recurring gotchas (FIX-bug-audit-2026-07 WS-F):**
 
 - **DLQ alarms must use `ApproximateNumberOfMessagesVisible`, not `NumberOfMessagesSent`.** AWS does not increment `NumberOfMessagesSent` for messages moved to a DLQ by a redrive policy — and redrive is the only way messages enter these DLQs. A `NumberOfMessagesSent` alarm can never fire (`monitoring.tf`).
@@ -36,7 +38,7 @@ Source of truth: Terraform state in **S3** (`myblog-terraform-state-338183196042
 | `ratemymusic-api` | Python | myblog_backend | 15s | API Gateway |
 | `musicApi` | Python | myblog_music | 15s | API Gateway |
 | `blogWorkerLambda` | Python | myblog_worker | 120s | SQS + EventBridge |
-| `handler` (CloudFront function) | JS | — | — | CloudFront viewer-request (rewrites `uri` → `uri + '/index.html'` for Astro directory build) |
+| `handler` (CloudFront function, `functions/handler.js`) | JS | — | — | CloudFront viewer-request (rewrites `uri` → `uri + '/index.html'` for Astro directory build) |
 
 Inspect any config: `aws lambda get-function-configuration --function-name <name>`.
 
@@ -74,7 +76,6 @@ Procedures (manual — the user and the parameter are out-of-IaC):
 
 These exist in AWS but are **not managed by Terraform** → `terraform plan` is blind to out-of-band changes or deletion of them. STAB-7 Step 2 chose to **document** them here rather than `terraform import` (import is apply-class / heavier than the drift-value warrants at this scale). Track in `plan.md` if remediation is planned.
 
-- **CloudFront `handler` function** — JS code defined in console, not Terraform. Deleting it breaks site-wide deep-link routing (Astro `uri → uri + '/index.html'` rewrite). High-value to guard; not yet imported.
 - **S3 bucket policy** on the web bucket (`myblog-prod-web`) — console-created; still carries a dead `AllowCloudFrontServicePrincipal` OAC statement (the distribution serves the bucket's website endpoint, not via OAC).
 - **WAFv2 Web ACL — attached but NOT a control** (OPS-safety-net-drift Step 2, 2026-07-28) — the CloudFront-scope ACL `CreatedByCloudFront-72420c9a` has `RuleCount: 0` + default `Allow` (audit SEC-1): it inspects nothing and blocks nothing. The owner chose to delete it, and **AWS refused**: `InvalidArgument: Distributions with a pricing plan subscription must have a web ACL resource` — this distribution is on the CloudFront **Free flat-rate pricing plan** (same plan that blocks custom cache/response-headers policies, see gotchas above), which force-attaches an ACL. So the empty shell is a **pricing-plan artifact, not a forgotten security control**; the console auto-created it at plan subscription. Treat the security posture as "no WAF": abuse exposure is bounded by Lambda reserved concurrency + the Cognito authorizer on every mutation route. The ACL is console-created and rule-invisible to `plan`, so the honesty check is manual: `aws wafv2 get-web-acl --scope CLOUDFRONT --region us-east-1 --name CreatedByCloudFront-72420c9a --id 02494b05-2403-41eb-8e1f-21b161bee794` → if `RuleCount` is 0 this line stays; if someone adds real rules, update this line to call it a control. (WAFv2 cannot attach to the HTTP API in any case — no API Gateway v2 support; see `reference-waf-http-api-invoke-domain`.)
 - **S3 versioning / access logging** on the web bucket — console-set, not in Terraform.

@@ -13,6 +13,11 @@ variable "domain_name" {
   default = "www.ratemymusic.blog"
 }
 
+variable "apex_domain" {
+  type    = string
+  default = "ratemymusic.blog"
+}
+
 variable "edge_secret" {
   type        = string
   description = "X-Origin-Verify header value shared between CloudFront and Lambda"
