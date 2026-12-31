@@ -850,7 +850,7 @@ CREATE TABLE IF NOT EXISTS track_lyrics_translations (
   status             TEXT        NOT NULL,
   claimed_at         TIMESTAMPTZ,                     -- poller claim gate (20-min re-claim)
   lang               TEXT        NOT NULL DEFAULT 'ko',
-  segments           JSONB,                           -- [{i, text_ko}], 1:1 with normalized source segments
+  segments           JSONB,                           -- [{i, text_ko, cont?}], 1:1 with normalized source segments
   source_fingerprint TEXT,                            -- sha256(normalizer_version + source segment texts)
   normalizer_version INTEGER,                         -- lyrics_service NORMALIZER_VERSION at translation time
   origin             TEXT,                            -- 'poller' | 'manual' (NULL until a result lands)
