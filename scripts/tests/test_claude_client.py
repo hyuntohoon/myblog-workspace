@@ -210,6 +210,23 @@ def test_a_free_text_stop_reason_is_not_logged(tmp_path):
     assert 'stop_reason=other' in error.detail and 'SECRETLINE' not in error.detail
 
 
+def test_an_annotation_answered_in_korean_under_text_is_accepted(tmp_path):
+    made = client(tmp_path, envelope=stub.answer('[{"i":0,"text":"한국어 해설"}]'))
+    segments = made.translate({**CLAIM, 'kind': 'genius'}, MODEL)[0]
+    assert segments == [{'i': 0, 'text_ko': '한국어 해설'}]
+
+
+@pytest.mark.parametrize('kind,result', [
+    ('genius', '[{"i":0,"text":"the English source echoed back"}]'),
+    ('lyrics', '[{"i":0,"text":"한국어"}]'),
+])
+def test_only_korean_annotations_may_use_the_source_key(tmp_path, kind, result):
+    made = client(tmp_path, envelope=stub.answer(result))
+    with pytest.raises(ClaudeError) as error:
+        made.translate({**CLAIM, 'kind': kind}, MODEL)
+    assert error.value.detail.startswith('segment_key_missing has_text_key')
+
+
 def test_fenced_array_is_accepted(tmp_path):
     result = '```json\n' + json.dumps(GOOD) + '\n```'
     assert client(tmp_path, envelope=stub.answer(result)).translate(CLAIM, MODEL)[0] == GOOD
