@@ -68,9 +68,14 @@ Contact sheet: [screenshots/design3-apple-base.png](screenshots/design3-apple-ba
 | Unknown neighbour | one centred cover |
 | YouTube playback | no previous/next, like or device; video only at 480 px width or more |
 
-**Browser and desktop app** (unchanged from design 2): floating bar with a right-hand queue panel and the
-⋯ menu in the browser; a small always-on-top window with lyrics, volume and the three switches in the app.
-The full-screen lyrics view that opens from the cover in the browser is not drawn.
+**Browser** (unchanged from design 2): floating bar with a right-hand queue panel and the ⋯ menu. The
+full-screen lyrics view that opens from the cover is not drawn.
+
+**Desktop app** (redrawn 2026-12-31 at the real 360×640 window): the phone screens with a title bar (bag
+for the bucket picker, pin, minimise, close), volume for the computer, lyrics and queue views, a bucket
+picker, and two low-window shapes. The ⋯ menu gained "가사 글꼴". Window rules by height are in
+[../consistency/README.md](../consistency/README.md). Signed-out screen, toasts and the other-tab banner
+are not drawn.
 
 **Costs of this design**
 
