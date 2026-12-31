@@ -3,7 +3,6 @@ locals {
   s3_origin_id    = "myblog-prod-web.s3.ap-northeast-2.amazonaws.com-mgq7g0szxl6"
   apigw_origin_id = "ld8pjw3mx4.execute-api.ap-northeast-2.amazonaws.com"
   apigw_domain    = "ld8pjw3mx4.execute-api.ap-northeast-2.amazonaws.com"
-  acm_certificate = "arn:aws:acm:us-east-1:${var.account_id}:certificate/c585f3b7-f25e-48ef-8494-dc5e99fafb7c"
 
   # AWS Managed Cache Policy IDs
   cache_policy_optimized = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
@@ -11,6 +10,21 @@ locals {
 
   # AWS Managed Origin Request Policy
   origin_req_policy_all_viewer = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AllViewerExceptHostHeader
+}
+
+# The default behaviour's viewer-request function: apex redirect and Astro
+# directory routing. It was defined in the console until 2026-12-31.
+import {
+  to = aws_cloudfront_function.handler
+  id = "handler"
+}
+
+resource "aws_cloudfront_function" "handler" {
+  name    = "handler"
+  runtime = "cloudfront-js-2.0"
+  comment = "SPA routing for Astro directory format"
+  publish = true
+  code    = file("${path.module}/functions/handler.js")
 }
 
 # --- Security response headers (FIX-bug-audit-2026-07 WS-F) ---
@@ -53,7 +67,7 @@ resource "aws_cloudfront_distribution" "myblog" {
   is_ipv6_enabled = true
   http_version    = "http2"
   price_class     = "PriceClass_All"
-  aliases         = [var.domain_name]
+  aliases         = [var.domain_name, var.apex_domain]
   # OPS-safety-net-drift Step 2 (2026-07-28): this ACL is MANDATORY, not a
   # control. The owner chose to delete it (RuleCount 0 + default Allow = a
   # control in name only), but the apply was rejected by AWS: "Distributions
@@ -112,7 +126,7 @@ resource "aws_cloudfront_distribution" "myblog" {
     # CloudFront Function for SPA routing (viewer-request)
     function_association {
       event_type   = "viewer-request"
-      function_arn = "arn:aws:cloudfront::${var.account_id}:function/handler"
+      function_arn = aws_cloudfront_function.handler.arn
     }
 
     # WS-F: security response headers (see aws_cloudfront_function above).
@@ -167,7 +181,7 @@ resource "aws_cloudfront_distribution" "myblog" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = local.acm_certificate
+    acm_certificate_arn      = aws_acm_certificate.site.arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
@@ -178,9 +192,10 @@ resource "aws_cloudfront_distribution" "myblog" {
     }
   }
 
-  # TLSv1.3_2025 is set on the actual distribution but not yet in provider enum.
-  # viewer_certificate drift is suppressed until provider support is added.
+  # TLSv1.3_2025 is set on the actual distribution but the provider rejects it.
+  # Ignoring only this field keeps the live floor while the certificate and
+  # aliases stay managed.
   lifecycle {
-    ignore_changes = [viewer_certificate]
+    ignore_changes = [viewer_certificate[0].minimum_protocol_version]
   }
 }
