@@ -148,6 +148,14 @@ def invalid_pause(settings):
     return limit if type(limit) is int and limit > 0 else DEFAULT_INVALID_PAUSE
 
 
+def _mismatch(source, segments, check):
+    """Why a parsed answer does not fit its source: the check's own message and line counts."""
+    pairs = list(zip(source, segments))
+    omitted = sum(1 for o, t in pairs if o['text'] and not t['text_ko'].strip())
+    filled = sum(1 for o, t in pairs if not o['text'] and t['text_ko'] != '')
+    return f'{check}; returned={len(segments)} omitted_lines={omitted} filled_gaps={filled}'
+
+
 class QueueWorker:
     def __init__(self, engine, state, client, clock=time.time, heartbeat=None,
                  preflight=ensure_subscription_available):
@@ -345,8 +353,9 @@ class QueueWorker:
             segments, actual_model, usage = self.client.translate(claim, model, claimed_at=claimed_at, held=self.held)
             try:
                 validate_segments(claim['segments'], segments)
-            except HTTPException:
-                raise ClaudeError('invalid', 'invalid_output') from None
+            except HTTPException as error:
+                raise ClaudeError('invalid', 'invalid_output',
+                                  _mismatch(claim['segments'], segments, error.detail)) from None
         except ClaudeError as error:
             return self._failed(row, claim, error, restore)
         self._note_answer()
@@ -367,7 +376,11 @@ class QueueWorker:
 
     def _failed(self, row, claim, error, restore):
         """Apply one row of the refusal and failure table."""
-        log.warning('Claude translation not completed (%s: %s)', error.kind, error.reason)
+        detail = ''
+        if error.kind == 'invalid':
+            detail = (f" kind={row.get('kind')} source_lines={len(claim.get('segments') or [])}"
+                      f" [{error.detail or 'no_detail'}]")
+        log.warning('Claude translation not completed (%s: %s)%s', error.kind, error.reason, detail)
         if error.kind in ('fatal', 'released'):
             if error.kind == 'fatal':
                 # A pause MUST stop consumption even when DB cleanup fails.

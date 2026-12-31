@@ -1,6 +1,7 @@
 """Automatic queue regression tests against real PostgreSQL; synthetic sources, a stub CLI."""
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -435,6 +436,20 @@ def test_unusable_outputs_in_a_row_pause_and_leave_the_rest_untouched(queue, con
     used = row(queue, 'SELECT coalesce(sum(attempts),0) AS used FROM lyrics_translation_work')['used']
     assert used == limit
     assert w.tick(MODEL) == 'worker_paused' and len(client.calls) == limit
+
+
+def test_a_mismatched_answer_logs_the_check_and_counts_without_text(queue, caplog):
+    request(queue, 0)
+
+    class Omits(FakeClient):
+        def translate(self, claim, model, claimed_at=None, held=None):
+            return [{'i': s['i'], 'text_ko': ''} for s in claim['segments']], ACTUAL, USAGE
+
+    with caplog.at_level('WARNING'):
+        assert worker(queue, Omits()).tick(MODEL) == 'invalid_output'
+    line = next(m for m in caplog.messages if 'not completed' in m)
+    assert 'kind=lyrics source_lines=' in line and 'must not omit a source line' in line
+    assert 'omitted_lines=' in line and not re.search('[가-힣]', line)
 
 
 def test_only_a_usable_output_ends_the_invalid_streak(queue):

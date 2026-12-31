@@ -190,6 +190,26 @@ def test_broken_json_or_bad_shape_is_invalid_output(tmp_path, result):
     assert (error.kind, error.reason) == ('invalid', 'invalid_output')
 
 
+@pytest.mark.parametrize('result,detail', [
+    ('', 'empty_result'),
+    ('[{"i":0,"text_ko":"SECRETLINE"', 'bad_json (Expecting'),
+    ('[{"i":0,"text":"SECRETLINE"}]', 'segment_key_missing'),
+    ('[{"i":0,"text_ko":"x","SECRETLINE":1}]', 'segment_key_extra'),
+    ('["SECRETLINE"]', 'segment_not_object'),
+    ('[{"i":"0","text_ko":"SECRETLINE"}]', 'segment_type'),
+    ('[]', 'array_length=0'),
+])
+def test_invalid_detail_names_the_check_without_any_provider_text(tmp_path, result, detail):
+    error = failure(tmp_path, envelope=stub.answer(result))
+    assert error.detail.startswith(detail) and 'SECRETLINE' not in error.detail
+    assert 'stop_reason=' in error.detail and 'output_tokens=' in error.detail
+
+
+def test_a_free_text_stop_reason_is_not_logged(tmp_path):
+    error = failure(tmp_path, envelope=stub.answer('[', stop_reason='SECRETLINE says no'))
+    assert 'stop_reason=other' in error.detail and 'SECRETLINE' not in error.detail
+
+
 def test_fenced_array_is_accepted(tmp_path):
     result = '```json\n' + json.dumps(GOOD) + '\n```'
     assert client(tmp_path, envelope=stub.answer(result)).translate(CLAIM, MODEL)[0] == GOOD

@@ -54,10 +54,13 @@ class ClaudeError(RuntimeError):
     ``invalid``   unusable output: the two-attempt cap.
     ``temporary`` timeout or server error: backoff.
     ``unknown``   unrecognised CLI error: backoff, and a pause when repeated.
+
+    ``detail`` says which check an ``invalid`` output failed, for the log. It is built from
+    fixed words and numbers only, never from the model's or the source's text.
     """
 
-    def __init__(self, kind: str, reason: str):
-        self.kind, self.reason = kind, reason
+    def __init__(self, kind: str, reason: str, detail: str = ''):
+        self.kind, self.reason, self.detail = kind, reason, detail
         super().__init__(reason)
 
 
@@ -124,17 +127,38 @@ def _array_text(result: str) -> str:
     return text
 
 
+def unusable(detail: str) -> ClaudeError:
+    return ClaudeError('invalid', 'invalid_output', detail)
+
+
+def _code(value) -> str:
+    """A CLI enum such as ``stop_reason``, or ``other``: never free text in the log."""
+    return value if isinstance(value, str) and re.fullmatch(r'[a-z_]{1,30}', value) else 'other'
+
+
+def _segment_fault(segment) -> str:
+    if not isinstance(segment, dict):
+        return 'segment_not_object'
+    keys = set(segment) - {'cont'}
+    if keys != {'i', 'text_ko'}:
+        return 'segment_key_missing' if {'i', 'text_ko'} - keys else 'segment_key_extra'
+    if type(segment['i']) is not int or segment['i'] < 0 or not isinstance(segment['text_ko'], str):
+        return 'segment_type'
+    return ''
+
+
 def shape(value, kind):
     """``[{i, text_ko}]``, plus ``cont: true`` on lyrics lines. A bad mark never fails a
     translation: any ``cont`` that is not exactly true, or sits on an annotation, is dropped."""
-    if not isinstance(value, list) or not value or len(value) > MAX_SEGMENTS:
-        raise ClaudeError('invalid', 'invalid_output')
+    if not isinstance(value, list):
+        raise unusable('not_array')
+    if not value or len(value) > MAX_SEGMENTS:
+        raise unusable(f'array_length={len(value)}')
     out = []
     for segment in value:
-        if (not isinstance(segment, dict) or set(segment) - {'cont'} != {'i', 'text_ko'}
-                or type(segment['i']) is not int or segment['i'] < 0
-                or not isinstance(segment['text_ko'], str)):
-            raise ClaudeError('invalid', 'invalid_output')
+        fault = _segment_fault(segment)
+        if fault:
+            raise unusable(fault)
         clean = {'i': segment['i'], 'text_ko': segment['text_ko']}
         if kind == 'lyrics' and segment.get('cont') is True:
             clean['cont'] = True
@@ -218,20 +242,29 @@ class ClaudeClient:
         if envelope.get('stop_reason') == 'refusal':
             raise ClaudeError('refused', 'refused')
         result = envelope.get('result')
+        usage = envelope.get('usage') if isinstance(envelope.get('usage'), dict) else {}
+        # An unusable answer is not in usage.json, so its size and ending go with the detail.
+        ending = f"stop_reason={_code(envelope.get('stop_reason'))} output_tokens={int(usage.get('output_tokens') or 0)}"
         if not isinstance(result, str) or not result.strip():
-            raise ClaudeError('invalid', 'invalid_output')
+            raise unusable(f'empty_result {ending}')
         if '[' not in result:
             # Prose instead of a JSON array is how Claude refuses lyrics (FEAT-lyrics-chat).
             raise ClaudeError('refused', 'refused')
+        text = _array_text(result)
         try:
-            segments = shape(json.loads(_array_text(result)), kind)
+            segments = shape(json.loads(text), kind)
+        except json.JSONDecodeError as error:
+            # ``msg`` is the parser's own fixed phrase; the document is never included.
+            raise unusable(f'bad_json ({error.msg}) at={error.pos}/{len(text)} opens_with_bracket='
+                           f"{text.startswith('[')} closes_with_bracket={text.endswith(']')} {ending}") from None
         except ValueError:
-            raise ClaudeError('invalid', 'invalid_output') from None
+            raise unusable(f'bad_json {ending}') from None
+        except ClaudeError as error:
+            raise unusable(f'{error.detail} {ending}') from None
         models = envelope.get('modelUsage') if isinstance(envelope.get('modelUsage'), dict) else {}
         matching = [name for name in models if model.lower() in name.lower()] or list(models)
         actual = max(matching, key=lambda name: (models[name] or {}).get('outputTokens', 0) or 0, default=None)
         actual = actual if isinstance(actual, str) and actual.strip() and len(actual) <= 200 else 'claude/' + model
-        usage = envelope.get('usage') if isinstance(envelope.get('usage'), dict) else {}
         tokens = {'input_tokens': int(usage.get('input_tokens') or 0) + int(usage.get('cache_creation_input_tokens') or 0),
                   'cached_input_tokens': int(usage.get('cache_read_input_tokens') or 0),
                   'output_tokens': int(usage.get('output_tokens') or 0), 'reasoning_tokens': 0}
