@@ -199,6 +199,18 @@ The same script's `status` shows the state and `enable` resumes. To stop the sch
 
 ---
 
+## Step 5 results (2026-12-31): served and shown in the mini player
+
+- **Merged and deployed**, in contract order: backend [#199](https://github.com/hyuntohoon/myblog_backend/pull/199) `9a393e8`, workspace [#1188](https://github.com/hyuntohoon/myblog-workspace/pull/1188) `4867b00`, shared_db [#95](https://github.com/hyuntohoon/myblog_shared_db/pull/95) `99442f8` (the schema comment's mirror), front [#539](https://github.com/hyuntohoon/myblog_front/pull/539) `8fc935d`.
+- **Served:** `segments[].cont` on `GET /api/lyrics/{id}`, only for a finished, current translation and only for a literal `true`.
+- **Shown (mini player, per the approved mockup):** the other lines of the sung sentence are lifted; a song with marks has more room between sentences and none inside one; the low window holds a sentence's first half while the second is sung. A song without marks looks as before.
+- **Not shown yet:** the web `LyricsViewer`, and the group highlight in the flat style. The mockup drew neither. On 2026-12-31 the owner asked for a new lyrics-only screen; the web grouping goes into that work, not into the old viewer. `LyricsSheet` is unchanged.
+- **Before merge:** required checks green; backend unit tests 1250 passed, front vitest 2019 passed; local HTTP smoke of the route with a stand-in database session; `reviewer` found no defect. Real browser (local build, stubbed API and playback, invented lyrics), marked and unmarked: mini player at 375x812, 300x480 and 375x150, live viewer and full sheet at 375x812.
+- **Production, signed out:** `/api/db/ping`, `/api/sections` and a music search 200; the lyrics route 401; the deployed `/mini/` stylesheet has the new rules.
+- **Not verified:** a marked song in production, signed in; the Tauri window; a physical phone. `scripts/smoke.sh prod` has not run (test user's password), so this step is not Done.
+
+---
+
 ## Open questions
 
 Each has a recommendation that is adopted unless the owner says otherwise.
