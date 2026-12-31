@@ -48,10 +48,15 @@ def open_top(H=844):
 def side(inner):
     return f'<div style="padding:0 24px">{inner}</div>'
 
+def expand_button():
+    icon = ('<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>')
+    return f'<button type="button" aria-label="전체 화면 가사" style="width:44px;height:44px;padding:0;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer">{icon}</button>'
+
 def lyrics_top():
     rows = A['LINES'] + [('Keep the porch light for the tide', '물때를 위해 현관 불을 켜 둬'), ('I will count them all again', '나는 그걸 다시 다 세겠지')]
-    return side(A['small_head']() + f'<div style="position:relative;height:524px;margin-top:14px"><div style="height:524px;overflow:hidden">{A["lyrics"](17, 13, 17, 292, 2, rows)}</div>{A["fade"](40)}'
-      f'<div style="position:absolute;right:-6px;top:-10px">{A["ko_toggle"]()}</div></div>')
+    return side(A['small_head']() + f'<div style="display:flex;justify-content:flex-end;height:44px;margin:4px -6px 0 0">{expand_button()}{A["ko_toggle"]()}</div>'
+      f'<div style="position:relative;height:476px;margin-top:2px"><div style="height:476px;overflow:hidden">{A["lyrics"](17, 13, 17, 292, 2, rows)}</div>{A["fade"](40)}</div>')
 
 def queue_top():
     remove = lambda t: btn(f'{t} 순서 바꾸기', A['GRIP'], T['faded'], 40) + btn(f'{t} 대기열에서 빼기', A['X'](15), T['faded'], 40, extra='margin-right:-12px;')
