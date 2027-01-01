@@ -263,6 +263,23 @@ One step per session, one PR per repo.
 | 5 | Reason labels, ⋯ menu item, player-bar mark, on the redesigned views | front |
 | 6 | Optional (OQ4): event log and the after-release numbers | shared_db, backend, front |
 
+**Applying `V65` (needs the owner's approval; not done yet).** Step 1 is merged
+(`myblog_workspace` #1199, `myblog_shared_db` #100, `6dc82ec`). In this order:
+
+1. In the Neon console, create a branch from the production branch and keep it as the restore point until
+   step 3 has passed.
+2. At a quiet time, run `migrations/V65__playback_autoplay.sql` on the production branch (Neon console SQL
+   editor, or `psql` from a machine with AWS credentials; the connection string's source is written in
+   `scripts/health.sh`). A lock timeout rolls back the whole file, so run it again.
+3. Check that this returns three rows:
+   ```sql
+   SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+   WHERE column_name IN ('autoplay_enabled', 'autoplay_state', 'autoplay_reason') ORDER BY table_name;
+   ```
+4. Do steps 2 and 3 on the Neon test branch as well.
+5. Only then may Step 2 move the backend to the new shared_db commit (`requirements.txt`,
+   `requirements.lock` and the schema `ref` in `deploy.yml`, together).
+
 **Verification.** Repo tests. Step 2: spread rules, fail-open on ▶, the two-device lock, member isolation,
 excluded bucket kinds, daily cap. Step 3: `terraform plan`. Step 4: tests for late answers and for ⏭ on the
 last row during a request; browser clickthrough at desktop width, phone width and in the app window; then a
