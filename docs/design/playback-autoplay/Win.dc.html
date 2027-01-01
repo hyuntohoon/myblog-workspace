@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>앱 창 · 대기열과 자동 재생</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Newsreader:wght@500;600&family=Noto+Serif+KR:wght@500;600&display=swap">
+<style>body{margin:0}a{color:inherit}a:hover{color:inherit}
+.row{height:48px;display:flex;align-items:center;gap:10px}
+.cv{flex:none;width:36px;height:36px;border-radius:3px}
+.tx{flex:1;min-width:0}
+.t1{display:block;font:600 13px/1.35 'Newsreader','Noto Serif KR',serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{display:block;font:400 11px/1.4 'IBM Plex Sans KR',sans-serif;color:#69645b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.why{color:#a8281f}
+.ib{flex:none;width:32px;height:44px;padding:0;border:0;background:none;color:#69645b;display:flex;align-items:center;justify-content:center;cursor:pointer}</style>
+</helmet>
+<div style="position: relative; width: 360px; height: 640px; overflow: hidden; box-sizing: border-box; background: #f5f3ee; color: #1a1a1a; font-family: 'IBM Plex Sans KR', sans-serif; border: 1px solid rgba(26,26,26,.18)">
+  <div style="height: 36px; padding: 0 4px 0 14px; display: flex; align-items: center; border-bottom: 1px solid rgba(26,26,26,.10)">
+    <span style="flex: 1; font: 600 13px 'Newsreader', serif">Buckit</span>
+    <button type="button" class="ib" aria-label="항상 위에 고정"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v7"/></svg></button>
+    <button type="button" class="ib" aria-label="최소화"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12h14"/></svg></button>
+    <button type="button" class="ib" aria-label="닫기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div style="padding: 0 10px 0 16px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 10px">
+      <span style="flex: none; width: 44px; height: 44px; border-radius: 3px; background: #3f6a8a"></span>
+      <span class="tx"><span class="t1" style="font-size: 15px">Saltglass Morning</span><span class="t2">Mara Venn · <span class="why">자동 재생</span></span></span>
+      <button type="button" class="ib" aria-label="곡 메뉴 더 보기" style="color: #1a1a1a"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+    </div>
+
+    <div style="border-top: 1px solid rgba(26,26,26,.14); height: 52px; display: flex; align-items: center; gap: 10px">
+      <span class="tx"><span style="display: block; font: 600 14px/1.35 'IBM Plex Sans KR', sans-serif">자동 재생</span><span class="t2">고른 곡은 다 들었어요. 비슷한 곡을 트는 중</span></span>
+      <button type="button" role="switch" aria-checked="true" aria-label="자동 재생" style="flex: none; width: 48px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer"><span style="display: block; width: 44px; height: 26px; border-radius: 13px; background: #c8332b; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff"></span></span></button>
+    </div>
+
+    <div class="row"><span class="cv" style="background: #6d8a4f"></span><span class="tx"><span class="t1">우산 두 개의 간격</span><span class="t2">정하늘 · <span class="why">함께 작업한 아티스트</span></span></span><button type="button" class="ib" aria-label="우산 두 개의 간격 빼기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="row"><span class="cv" style="background: #a4535f"></span><span class="tx"><span class="t1">Night Ferry Timetable</span><span class="t2">Quiet Arcade · <span class="why">내 버킷에서</span></span></span><button type="button" class="ib" aria-label="Night Ferry Timetable 빼기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="row"><span class="cv" style="background: #55606b"></span><span class="tx"><span class="t1">Lowland Static</span><span class="t2">Ines Calder · <span class="why">비슷한 장르</span></span></span><button type="button" class="ib" aria-label="Lowland Static 빼기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="row"><span class="cv" style="background: #7a5c3e"></span><span class="tx"><span class="t1">옥상에서 식힌 말들</span><span class="t2">윤슬기록 · <span class="why">같은 아티스트</span></span></span><button type="button" class="ib" aria-label="옥상에서 식힌 말들 빼기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="row"><span class="cv" style="background: #2f625e"></span><span class="tx"><span class="t1">Harbor Lights, Unsent</span><span class="t2">The Orrery Club · <span class="why">내 버킷에서</span></span></span><button type="button" class="ib" aria-label="Harbor Lights, Unsent 빼기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="row"><span class="cv" style="background: #8a6f9c"></span><span class="tx"><span class="t1">Marginal Notes</span><span class="t2">Ines Calder · <span class="why">비슷한 장르</span></span></span><button type="button" class="ib" aria-label="Marginal Notes 빼기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 104px; background: #f5f3ee; border-top: 1px solid rgba(26,26,26,.10); padding: 10px 24px 0">
+    <div style="height: 3px; background: rgba(26,26,26,.14)"><div style="width: 22%; height: 3px; background: #1a1a1a"></div></div>
+    <div style="display: flex; justify-content: center; gap: 22px; margin-top: 10px">
+      <button type="button" class="ib" aria-label="이전 곡" style="width: 48px; color: #1a1a1a"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M11 12l9-6v12zM2 12l9-6v12z"/></svg></button>
+      <button type="button" class="ib" aria-label="일시정지" style="width: 52px; color: #1a1a1a"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <button type="button" class="ib" aria-label="다음 곡" style="width: 48px; color: #1a1a1a"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 12L4 6v12zM22 12l-9-6v12z"/></svg></button>
+    </div>
+    <div style="display: flex; justify-content: space-around; font: 500 11px 'IBM Plex Sans KR', sans-serif; color: #69645b; margin-top: 2px"><span>가사</span><span>기기</span><span style="color: #1a1a1a; border-bottom: 2px solid #c8332b">대기열</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":640}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
