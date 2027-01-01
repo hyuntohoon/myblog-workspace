@@ -106,9 +106,9 @@ reverting the PR.
 | 2.6 | In-player queue: reorder, remove, play all |
 | 2.7 | Album rating card: average, my stars, add to bucket, members' notes, artist albums; add the "rate" menu item |
 | 2.8 | Desktop web: floating bar and right queue panel |
-| 2.9 | App window: title bar and theme (`mini.astro` hard-codes dark today) |
-| 2.10 | App window: main, lyrics, queue and bucket-picker views |
-| 2.11 | App window: low-height shapes |
+| 2.9 | App window: title bar and theme. **Shipped early 2027-01-01 with a simpler design** (front #553) |
+| 2.10 | App window: main, lyrics, queue and bucket-picker views. **Shipped 2027-01-01** (front #553); shuffle/repeat, rating and the album/artist menu items not included |
+| 2.11 | App window: low-height shapes. **Shipped 2027-01-01** (front #553) |
 | 2.12 | Desktop shell: open album and artist links in the default browser. Needs a new capability and a **manual rebuild** by the owner; until then the app menu omits those two items |
 
 **Verification** for 2.x: the matching board in `docs/design/playback-player/mockups/design3-apple-base/`,
@@ -139,3 +139,6 @@ The recommendation is adopted unless the owner changes it. **Ask first** rows ar
 | 2026-12-31 | Develop design 3 as mocked; other sessions may be used | all |
 | 2026-12-31 | Keep the full-screen lyrics viewer; in-player lyrics get an expand button | 2.5 |
 | 2026-12-31 | Icons, colours and fonts in one folder with enforced rules; plan first, build next | 0 |
+| 2027-01-01 | The app window follows a simpler design the owner approved that day, not the design 3 app boards, and was built ahead of phases 0 and 1. The web and phone keep design 3 | 2.9-2.11 |
+| 2027-01-01 | In the app window the pail icon means bucket; the queue has its own icon (answers open question 2) | 0.4 |
+| 2027-01-01 | The app window follows the OS light/dark setting, not the site theme, which it cannot read (changes open question 8); hover-only controls and the cover accent are gone (open question 9) | 2.9 |
