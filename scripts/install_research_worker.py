@@ -54,6 +54,7 @@ def install(state, backend, shared, run=subprocess.run):
         if state.settings().get('enabled'):
             raise RuntimeError('Stop the worker before reinstalling')
         runtime.mkdir(mode=0o700, exist_ok=True)
+        first_install = not (runtime / 'manifest.json').exists()
         for stale in ('scripts', 'myblog_shared_db'):
             if (runtime / stale).exists():
                 shutil.rmtree(runtime / stale)  # drop modules deleted upstream
@@ -77,8 +78,9 @@ def install(state, backend, shared, run=subprocess.run):
         # schtasks reads UTF-16.
         (runtime / 'task.xml').write_text(task_xml(runtime, state.directory), encoding='utf-16')
         previous = state.read('settings.json', {})
-        state.write('settings.json', {'daily_cap': DEFAULT_DAILY_CAP, **previous,
-                                      'model': 'opus', 'enabled': False})
+        # A first install always caps: an earlier `worker_control` write stores "no cap".
+        cap = {'daily_cap': DEFAULT_DAILY_CAP} if first_install or 'daily_cap' not in previous else {}
+        state.write('settings.json', {**previous, **cap, 'model': 'opus', 'enabled': False})
     return runtime
 
 

@@ -94,15 +94,36 @@ def test_three_failures_in_a_row_pause_the_worker(tmp_path):
     assert settings['enabled'] is False and settings['pause_reason'] == 'claude_errors'
 
 
-def test_a_throttle_does_not_count_towards_the_pause(tmp_path):
+def test_a_throttle_is_neither_counted_nor_a_failed_row(tmp_path):
     state = enabled(tmp_path)
 
     def throttled(prompt):
         raise worker.LLMTransientError('api_error_status=429')
 
-    with pytest.raises(worker.LLMTransientError):
+    with pytest.raises(worker.LLMSubscriptionCooldown):  # process_one keeps the row claimed
         worker.controlled(state, throttled, clock=CLOCK)('p')
     assert state.settings().get('error_streak', 0) == 0
+    assert worker.used_today(state, CLOCK) == 0
+
+
+def test_a_refine_keeps_links_with_an_at_sign():
+    result, seen = call('old note: https://youtube.com/@artist',
+                        envelope={'result': 'https://youtube.com/\uff20artist'})
+    assert '@' not in seen['input']
+    assert result['result'] == 'https://youtube.com/@artist'
+
+
+def test_a_stop_during_the_guard_wait_makes_no_call():
+    with pytest.raises(worker.LLMSubscriptionCooldown):
+        worker.call_claude('p', 'claude.exe', Path('.'), run=lambda *a, **k: pytest.fail('called'),
+                           call=lambda operation, feature: operation(), held=lambda: True)
+
+
+def test_a_broken_usage_file_does_not_lose_the_note(tmp_path):
+    state = enabled(tmp_path)
+    (state.directory / 'usage.json').write_text('{broken')
+    run = worker.controlled(state, lambda prompt: {'tokens_in': 1, 'tokens_out': 1}, clock=CLOCK)
+    assert run('p') == {'tokens_in': 1, 'tokens_out': 1}
 
 
 def test_installed_runtime_is_complete_disabled_and_not_scheduled(tmp_path, monkeypatch):
@@ -114,11 +135,15 @@ def test_installed_runtime_is_complete_disabled_and_not_scheduled(tmp_path, monk
     (guard / 'subscription_guard.py').write_text('import msvcrt\n')
     monkeypatch.setattr(installer, 'revision', lambda path: 'rev')
     state = LocalState(tmp_path / 'state dir & co')
+    state.write('settings.json', {'daily_cap': None})  # what an early `stop` would store
     commands = []
     runtime = installer.install(state, backend, shared, run=lambda c, **k: commands.append(c))
     assert sorted(p.name for p in (runtime / 'scripts').iterdir()) == sorted(installer.FILES)
     assert state.settings()['enabled'] is False and state.settings()['daily_cap'] == 5
     assert [c[1:3] for c in commands] == [['-m', 'venv'], ['-m', 'pip']]
+    state.update_settings(daily_cap=None)  # the owner's own "cap none" survives a reinstall
+    installer.install(state, backend, shared, run=lambda c, **k: None)
+    assert state.settings()['daily_cap'] is None
     root = ET.fromstring((runtime / 'task.xml').read_bytes())
     assert root.find('t:Settings/t:Enabled', NS).text == 'false'
     assert root.find('t:Actions/t:Exec/t:Arguments', NS).text == \

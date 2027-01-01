@@ -37,7 +37,6 @@ from scripts.local_state import LocalState
 log = logging.getLogger('research_worker')
 
 DEFAULT_DIR = Path.home() / '.local' / 'share' / 'myblog-research'
-DEFAULT_DAILY_CAP = 5  # model runs per UTC day; a run is a 3-8 minute Opus session
 FAILURE_PAUSE = 3      # failed runs in a row (throttles excluded) before the worker stops itself
 RUN_SPACING_S = 30
 TOOLS = 'WebSearch,WebFetch'
@@ -70,11 +69,14 @@ def _add_usage(state, clock, requests=0, input_tokens=0, output_tokens=0):
         state.write('usage.json', daily)
 
 
-def call_claude(prompt, binary, workdir, *, run=subprocess.run, call=coordinated_call):
+def call_claude(prompt, binary, workdir, *, run=subprocess.run, call=coordinated_call, held=None):
     """One research note, in the shape research_poller.run_claude returns."""
     job = LLMJob(feature='research_poller', prompt='', model=research_poller.CLAUDE_MODEL)
 
     def dispatch():
+        # Asked after the wait for the shared guard, so a `stop` during it still counts.
+        if held and held():
+            raise LLMSubscriptionCooldown(1)
         try:
             proc = run(
                 claude_argv(binary),
@@ -92,7 +94,8 @@ def call_claude(prompt, binary, workdir, *, run=subprocess.run, call=coordinated
         return _parse_json_envelope(proc.stdout, job)
 
     result = call(dispatch, feature='research_poller')
-    return {'result': result.result, 'tokens_in': result.tokens_in, 'tokens_out': result.tokens_out,
+    # Undo the input escaping: a refine returns the whole note, links such as /@name included.
+    return {'result': result.result.replace('\uff20', '@'), 'tokens_in': result.tokens_in, 'tokens_out': result.tokens_out,
             'search_count': 0, 'model': result.model or research_poller.CLAUDE_MODEL}
 
 
@@ -104,21 +107,27 @@ def controlled(state, generate, clock=time.time):
         except LLMSubscriptionCooldown:
             raise  # no call was made
         except Exception as error:
+            if is_throttle_error(error):
+                # Not a run: no count. As a cooldown the row stays claimed and is picked up
+                # again, instead of being marked failed.
+                raise LLMSubscriptionCooldown(900) from None
             _add_usage(state, clock, requests=1)
-            if not is_throttle_error(error):
-                streak = state.settings().get('error_streak', 0) + 1
-                state.update_settings(error_streak=streak)
-                if streak >= FAILURE_PAUSE:
-                    log.warning('Worker paused after %d failed runs in a row', streak)
-                    state.update_settings(enabled=False, pause_reason='claude_errors')
+            streak = state.settings().get('error_streak', 0) + 1
+            state.update_settings(error_streak=streak)
+            if streak >= FAILURE_PAUSE:
+                log.warning('Worker paused after %d failed runs in a row', streak)
+                state.update_settings(enabled=False, pause_reason='claude_errors')
             raise
-        _add_usage(state, clock, 1, result['tokens_in'], result['tokens_out'])
-        state.update_settings(error_streak=0)
+        try:
+            _add_usage(state, clock, 1, result['tokens_in'], result['tokens_out'])
+            state.update_settings(error_streak=0)
+        except Exception as error:
+            log.warning('Usage record unavailable (%s)', type(error).__name__)  # keep the note
         return result
     return run_claude
 
 
-def drain(state, process, *, smoke=False, sleep=time.sleep, clock=time.time):
+def drain(state, process, *, smoke=False, sleep=time.sleep, clock=time.time, beat=None):
     """Handle waiting rows one at a time until the queue, the cap or a switch stops it."""
     outcomes = Counter()
     while True:
@@ -139,6 +148,8 @@ def drain(state, process, *, smoke=False, sleep=time.sleep, clock=time.time):
             outcomes['idle'] += 1
             break
         outcomes['handled'] += 1
+        if beat:
+            beat(dict(outcomes))  # a run is minutes long; the page must not look stale
         if smoke:
             break
         sleep(RUN_SPACING_S)
@@ -173,14 +184,24 @@ def run_once(state, smoke=False):
                 state.update_settings(enabled=False, pause_reason='claude_cli_missing')
                 return 1
             # research_poller calls its module-level run_claude for every row.
+            def stopped():
+                return not smoke and not state.settings().get('enabled')
+
             research_poller.run_claude = controlled(
-                state, lambda prompt: call_claude(prompt, binary, workdir))
+                state, lambda prompt: call_claude(prompt, binary, workdir, held=stopped))
+
+            def beat(outcomes):
+                last = automation_heartbeat.counts_summary(outcomes)
+                pause = state.settings().get('pause_reason')
+                automation_heartbeat.record(research_poller.database_url, research_poller.HEARTBEAT_KEY,
+                                            f'paused: {pause}' if pause else last)
+
             base_prompt = research_poller.load_base_prompt()
-            outcomes = drain(state, lambda: research_poller.process_one(base_prompt), smoke=smoke)
+            outcomes = drain(state, lambda: research_poller.process_one(base_prompt), smoke=smoke,
+                             beat=beat)
             state.write('status.json', {'outcomes': outcomes})
             log.info('Research queue run: %s', outcomes)
-            automation_heartbeat.record(research_poller.database_url, research_poller.HEARTBEAT_KEY,
-                                        automation_heartbeat.counts_summary(outcomes))
+            beat(outcomes)
     except BlockingIOError:
         return 0  # another start holds worker.lock
     except Exception as error:
