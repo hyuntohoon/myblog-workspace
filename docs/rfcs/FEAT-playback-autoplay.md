@@ -266,7 +266,8 @@ One step per session, one PR per repo.
 **Applying `V65` (needs the owner's approval; not done yet).** Step 1 is merged
 (`myblog_workspace` #1199, `myblog_shared_db` #100, `6dc82ec`). In this order:
 
-1. In `myblog_shared_db`, run the `db-backup` workflow by hand and wait for it to succeed.
+1. In the Neon console, create a branch from the production branch and keep it as the restore point until
+   step 3 has passed.
 2. At a quiet time, run `migrations/V65__playback_autoplay.sql` on the production branch (Neon console SQL
    editor, or `psql` from a machine with AWS credentials; the connection string's source is written in
    `scripts/health.sh`). A lock timeout rolls back the whole file, so run it again.
