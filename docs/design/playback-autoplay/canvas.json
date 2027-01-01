@@ -1,0 +1,18 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2027-01-01T08:00:00Z"},
+  "title": "buckit autoplay screens",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 390, "h": 844, "title": "휴대폰 · 대기열"},
+    "Win.dc.html": {"x": 470, "y": 0, "w": 360, "h": 640, "title": "앱 창 · 자동 재생 중"},
+    "States.dc.html": {"x": 910, "y": 0, "w": 820, "h": 640, "title": "상태와 조작"},
+    "Web.dc.html": {"x": 0, "y": 964, "w": 1280, "h": 800, "title": "웹 · 대기열 패널"}
+  },
+  "order": ["Main.dc.html", "Win.dc.html", "States.dc.html", "Web.dc.html"],
+  "notes": {
+    "heading": {"x": 0, "y": -260, "text": "자동 재생 — 휴대폰, 앱 창, 웹 (예시 데이터)", "kind": "title1", "maxW": 1730}
+  },
+  "designSystems": []
+}

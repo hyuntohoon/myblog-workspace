@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>자동 재생 · 상태와 조작</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Newsreader:wght@500;600&family=Noto+Serif+KR:wght@500;600&display=swap">
+<style>body{margin:0}a{color:inherit}a:hover{color:inherit}
+.card{display:flex;flex-direction:column;gap:10px}
+.cap{font:600 13px 'IBM Plex Sans KR',sans-serif;color:#4a4641}
+.box{background:#f5f3ee;border:1px solid rgba(26,26,26,.16);border-radius:10px;padding:10px 16px;min-height:116px;box-sizing:border-box}
+.hd{display:flex;align-items:center;gap:12px;height:58px}
+.tx{flex:1;min-width:0}
+.t1{display:block;font:600 15px/1.35 'IBM Plex Sans KR',sans-serif}
+.t2{display:block;font:400 12px/1.45 'IBM Plex Sans KR',sans-serif;color:#69645b}
+.sw{flex:none;width:52px;height:44px;padding:0;border:0;background:none;cursor:pointer}
+.tr{display:block;width:50px;height:30px;border-radius:15px;position:relative}
+.kn{position:absolute;top:3px;width:24px;height:24px;border-radius:12px;background:#fff}
+.mi{height:46px;display:flex;align-items:center;font:400 14px 'IBM Plex Sans KR',sans-serif;border-bottom:1px solid rgba(26,26,26,.08)}</style>
+</helmet>
+<div style="width: 820px; height: 640px; box-sizing: border-box; padding: 28px; background: #e9e6df; color: #1a1a1a; font-family: 'IBM Plex Sans KR', sans-serif; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; gap: 24px">
+
+  <div class="card"><div class="cap">① 껐을 때 — 남은 자동 재생 곡은 빠지고, 지금 곡은 끝까지</div>
+    <div class="box"><div class="hd"><span class="tx"><span class="t1">자동 재생</span><span class="t2">대기열이 끝나면 멈춰요</span></span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="자동 재생"><span class="tr" style="background: #8d877c"><span class="kn" style="left: 3px"></span></span></button></div></div></div>
+
+  <div class="card"><div class="cap">② 셔플·반복 중 — 자동 재생 곡은 빠지고 쉬어요</div>
+    <div class="box"><div class="hd"><span class="tx"><span class="t1">자동 재생</span><span class="t2">셔플·반복 중에는 쉬어요</span></span><button type="button" class="sw" role="switch" aria-checked="true" aria-disabled="true" aria-label="자동 재생"><span class="tr" style="background: #dfa29d"><span class="kn" style="right: 3px"></span></span></button></div></div></div>
+
+  <div class="card"><div class="cap">③ 이어 틀 곡을 못 찾았을 때</div>
+    <div class="box"><div class="hd"><span class="tx"><span class="t1">자동 재생</span><span class="t2">이어 틀 곡을 찾지 못했어요. 곡을 더 담으면 다시 찾아요.</span></span><button type="button" class="sw" role="switch" aria-checked="true" aria-label="자동 재생"><span class="tr" style="background: #c8332b"><span class="kn" style="right: 3px"></span></span></button></div></div></div>
+
+  <div class="card"><div class="cap">④ 곡을 담았을 때 — 내가 담은 곡이 항상 먼저</div>
+    <div class="box" style="display: flex; align-items: center"><div style="width: 100%; background: #1a1a1a; color: #f5f3ee; border-radius: 8px; padding: 12px 14px; font: 400 13px/1.5 'IBM Plex Sans KR', sans-serif">대기열에 담았어요. 자동 재생보다 먼저 나와요</div></div></div>
+
+  <div class="card"><div class="cap">⑤ 작은 재생 바 — 지금 곡이 자동 재생일 때</div>
+    <div class="box" style="display: flex; align-items: center; gap: 12px"><span style="flex: none; width: 44px; height: 44px; border-radius: 4px; background: #3f6a8a"></span><span class="tx"><span style="display: block; font: 600 14px/1.35 'Newsreader', 'Noto Serif KR', serif">Saltglass Morning</span><span class="t2">Mara Venn · <span style="color: #a8281f">자동 재생</span></span></span><button type="button" aria-label="일시정지" style="width: 44px; height: 44px; border: 0; background: none; cursor: pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#1a1a1a"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button></div></div>
+
+  <div class="card"><div class="cap">⑥ ⋯ 메뉴 — 대기열을 열지 않고 끄기</div>
+    <div class="box" style="padding: 4px 16px"><div class="mi">앨범 보기</div><div class="mi">아티스트 보기</div><div class="mi">버킷에 담기</div><div class="mi" style="border-bottom: 0"><span style="flex: 1">자동 재생</span><span style="color: #69645b; font-size: 13px">켜짐</span></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":640}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
