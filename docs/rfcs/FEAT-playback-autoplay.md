@@ -249,9 +249,9 @@ One step per session, one PR per repo.
   whether a locked phone keeps playing is what adding songs at ▶ relies on, and (c) is how the client
   behaves with shuffle on.
 - **Steps 4 and 5 are UI** and follow the mockups the owner approved on 2027-01-01. Their app-window part
-  starts after front PR #553 (the new window design) has merged.
-- **The Step 1 migration (`V65`) must be applied to Neon before any service takes the new shared_db
-  commit**, through the separately approved migration procedure. The models select the new columns.
+  is built on the new window design (front PR #553, merged).
+- **The Step 1 migration (`V65`) is applied** (2027-01-01, see below), so a service may now take the new
+  shared_db commit. The models select the new columns.
 
 | Step | What | Repos |
 |---|---|---|
@@ -263,22 +263,17 @@ One step per session, one PR per repo.
 | 5 | Reason labels, ⋯ menu item, player-bar mark, on the redesigned views | front |
 | 6 | Optional (OQ4): event log and the after-release numbers | shared_db, backend, front |
 
-**Applying `V65` (needs the owner's approval; not done yet).** Step 1 is merged
-(`myblog_workspace` #1199, `myblog_shared_db` #100, `6dc82ec`). In this order:
+**`V65` is applied.** Step 1 is merged (`myblog_workspace` #1199, `myblog_shared_db` #100, `6dc82ec`). With
+the owner's approval and after a final review of the file, it was applied on 2027-01-01 to the Neon test and
+production branches:
 
-1. In the Neon console, create a branch from the production branch and keep it as the restore point until
-   step 3 has passed.
-2. At a quiet time, run `migrations/V65__playback_autoplay.sql` on the production branch (Neon console SQL
-   editor, or `psql` from a machine with AWS credentials; the connection string's source is written in
-   `scripts/health.sh`). A lock timeout rolls back the whole file, so run it again.
-3. Check that this returns three rows:
-   ```sql
-   SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
-   WHERE column_name IN ('autoplay_enabled', 'autoplay_state', 'autoplay_reason') ORDER BY table_name;
-   ```
-4. Do steps 2 and 3 on the Neon test branch as well.
-5. Only then may Step 2 move the backend to the new shared_db commit (`requirements.txt`,
-   `requirements.lock` and the schema `ref` in `deploy.yml`, together).
+- On both branches the three columns are there and nullable: `autoplay_reason` (`text`), `autoplay_state`
+  (`jsonb`), `autoplay_enabled` (`boolean`).
+- Three production API checks returned 200 afterwards.
+- A restore-point branch of production is kept until 2027-01-08.
+
+Step 2 moves the backend to the new shared_db commit in `requirements.txt`, `requirements.lock` and the
+schema `ref` in `deploy.yml`, together.
 
 **Verification.** Repo tests. Step 2: spread rules, fail-open on ▶, the two-device lock, member isolation,
 excluded bucket kinds, daily cap. Step 3: `terraform plan`. Step 4: tests for late answers and for ⏭ on the
@@ -306,3 +301,4 @@ Existing autoplay rows are ordinary queue rows. The columns stay; they are addit
 | 2027-01-01 | OQ1: the owner chose to have buckit pick the songs and to accept the Spotify-policy risk. The other two choices put to the owner were leaving continuation to Spotify's own Autoplay, and asking Spotify for written permission first | 1 |
 | 2027-01-01 | OQ2 and OQ3 as recommended: on by default; songs are added when ▶ is pressed | 2 |
 | 2027-01-01 | The owner approved the mockups as drawn. UI work follows the step order; the app window's part is built on the new window design, after front PR #553 has merged | 4, 5 |
+| 2027-01-01 | The owner approved applying `V65`; applied to the Neon test and production branches | 1 |
