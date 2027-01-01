@@ -98,7 +98,8 @@ What the design does about it:
   artist popularity). No Spotify listening data or saved library, no ML, no LLM.
 - **A risk remains.** Autoplay resembles a Spotify feature, and the catalogue facts come from Spotify. If
   Spotify judged it a breach, it could withdraw this app's extended access, which an individual cannot
-  apply for again; catalogue sync and playback depend on it. This is OQ1 and it blocks Step 1.
+  apply for again; catalogue sync and playback depend on it. The owner accepted this risk on 2027-01-01
+  (OQ1, see _Decisions log_).
 
 ## Target state
 
@@ -244,6 +245,14 @@ After release (only with OQ4): share of autoplay songs removed or skipped within
 
 One step per session, one PR per repo.
 
+- **Step 0 does not block Steps 1–3**, which are server-side. Its answers are needed before Step 4: (b)
+  whether a locked phone keeps playing is what adding songs at ▶ relies on, and (c) is how the client
+  behaves with shuffle on.
+- **Steps 4 and 5 are UI** and follow the mockups the owner approved on 2027-01-01. Their app-window part
+  starts after front PR #553 (the new window design) has merged.
+- **The Step 1 migration (`V65`) must be applied to Neon before any service takes the new shared_db
+  commit**, through the separately approved migration procedure. The models select the new columns.
+
 | Step | What | Repos |
 |---|---|---|
 | 0 | Device check by the owner: (a) what plays after the last song of a queue started from buckit, with Spotify Autoplay on and off; (b) whether a locked phone keeps going through a 5-song queue; (c) ▶ on one song with shuffle on | none |
@@ -265,15 +274,18 @@ Existing autoplay rows are ordinary queue rows. The columns stay; they are addit
 
 ## Open questions
 
-| # | Question | Recommendation | Blocks |
-|---|---|---|---|
-| 1 | Accept the Spotify-policy risk above and build it? The risk-free alternative is to start albums as a Spotify context and leave continuation to Spotify's own Autoplay, which uses none of our data | Build, with the limits above | 1 |
-| 2 | On by default? | Yes, with the switch in the queue | 2 |
-| 3 | ▶ adds the autoplay songs at once (visible under the queue), or only when the queue is about to end? | At once: it survives a locked phone and causes no restart | 2 |
-| 4 | Record removals and skips made in buckit, per member, private, kept 90 days, to improve the picks? | Not in the first release | 6 |
+| # | Question | Recommendation | Blocks | Answer |
+|---|---|---|---|---|
+| 1 | Accept the Spotify-policy risk above and build it? The risk-free alternative is to start albums as a Spotify context and leave continuation to Spotify's own Autoplay, which uses none of our data | Build, with the limits above | 1 | **Build** (2027-01-01) |
+| 2 | On by default? | Yes, with the switch in the queue | 2 | **Yes** (2027-01-01) |
+| 3 | ▶ adds the autoplay songs at once (visible under the queue), or only when the queue is about to end? | At once: it survives a locked phone and causes no restart | 2 | **At once** (2027-01-01) |
+| 4 | Record removals and skips made in buckit, per member, private, kept 90 days, to improve the picks? | Not in the first release | 6 | open |
 
 ## Decisions log
 
 | Date | Decision | Step |
 |------|----------|------|
 | 2027-01-01 | Draft reviewed once by an Opus subagent against the code; shuffle/repeat, fail-open ▶, server-side insert order and seeds, excluded bucket kinds, switch and screen shipping together, and a stricter judging rule were adopted from it | — |
+| 2027-01-01 | OQ1: the owner chose to have buckit pick the songs and to accept the Spotify-policy risk. The other two choices put to the owner were leaving continuation to Spotify's own Autoplay, and asking Spotify for written permission first | 1 |
+| 2027-01-01 | OQ2 and OQ3 as recommended: on by default; songs are added when ▶ is pressed | 2 |
+| 2027-01-01 | The owner approved the mockups as drawn. UI work follows the step order; the app window's part is built on the new window design, after front PR #553 has merged | 4, 5 |

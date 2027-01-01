@@ -391,6 +391,7 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_url   TEXT,                                  -- IdP profile-picture URL only (no uploads)
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  autoplay_enabled BOOLEAN,                           -- V65: FEAT-playback-autoplay switch; NULL = follow the server default
   CONSTRAINT uq_users_handle UNIQUE (handle),
   CONSTRAINT ck_users_handle_format
     CHECK (handle ~ '^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$')
@@ -418,7 +419,8 @@ CREATE TABLE IF NOT EXISTS review_buckets (
                          CHECK (research_mode IN ('off', 'all', 'selected')),  -- V16: auto-research scope (FEAT-album-research-notes)
   is_public  BOOLEAN     NOT NULL DEFAULT false,                           -- V18: public bucket viewer opt-in (FEAT-public-bucket-multiuser)
   type       TEXT        NOT NULL DEFAULT 'general'                        -- V32: General vs Artist Buckit (FEAT-my-buckit-artist); orthogonal to kind; immutable after create (app-layer); V51 widened to admit 'playback' (FEAT-playback-bucket-player)
-             CONSTRAINT ck_review_buckets_type CHECK (type IN ('general', 'artist', 'playback'))
+             CONSTRAINT ck_review_buckets_type CHECK (type IN ('general', 'artist', 'playback')),
+  autoplay_state JSONB                                                     -- V65: FEAT-playback-autoplay seeds and recently queued track ids; server-written, playback_queue bucket only
 );
 CREATE INDEX IF NOT EXISTS idx_review_buckets_parent_id ON review_buckets(parent_id);
 -- At most one "작성 완료" (done) bucket PER USER (V40 re-scope; was a global (true) singleton).
@@ -463,6 +465,7 @@ CREATE TABLE IF NOT EXISTS review_bucket_items (
   prep_tonight BOOLEAN     NOT NULL DEFAULT FALSE,   -- V22: "오늘 밤 키우기" gate for the nightly memo→skeleton job (FEAT-editor-buckit)
   added_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  autoplay_reason TEXT,  -- V65: why autoplay added this queue row (FEAT-playback-autoplay); NULL = added by the member
   -- V30: album-kind rows must carry album_id (a NULL-album 'album' row would escape the
   -- partial unique below, since NULLs are distinct in a unique index).
   CONSTRAINT ck_review_bucket_items_album_id_present
