@@ -248,7 +248,8 @@ One step per session, one PR per repo.
 - **Step 0 does not block Steps 1–3**, which are server-side. Its answers are needed before Step 4: (b)
   whether a locked phone keeps playing is what adding songs at ▶ relies on, and (c) is how the client
   behaves with shuffle on.
-- **Steps 4 and 5 are UI** and also wait for the owner's approval of the mockups.
+- **Steps 4 and 5 are UI** and follow the mockups the owner approved on 2027-01-01. Their app-window part
+  starts after front PR #553 (the new window design) has merged.
 - **The Step 1 migration (`V65`) must be applied to Neon before any service takes the new shared_db
   commit**, through the separately approved migration procedure. The models select the new columns.
 
@@ -287,4 +288,4 @@ Existing autoplay rows are ordinary queue rows. The columns stay; they are addit
 | 2027-01-01 | Draft reviewed once by an Opus subagent against the code; shuffle/repeat, fail-open ▶, server-side insert order and seeds, excluded bucket kinds, switch and screen shipping together, and a stricter judging rule were adopted from it | — |
 | 2027-01-01 | OQ1: the owner chose to have buckit pick the songs and to accept the Spotify-policy risk. The other two choices put to the owner were leaving continuation to Spotify's own Autoplay, and asking Spotify for written permission first | 1 |
 | 2027-01-01 | OQ2 and OQ3 as recommended: on by default; songs are added when ▶ is pressed | 2 |
-| 2027-01-01 | The mockups are not approved yet. No UI work starts before they are | 4 |
+| 2027-01-01 | The owner approved the mockups as drawn. UI work follows the step order; the app window's part is built on the new window design, after front PR #553 has merged | 4, 5 |
